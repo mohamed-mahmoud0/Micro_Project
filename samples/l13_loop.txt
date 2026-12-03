@@ -1,2 +1,6 @@
 ; The L13 loop. Owner: Person 1
-; TODO Person 1
+LOOP: L.D   F0, 0(R1)
+      MUL.D F4, F0, F2
+      S.D   F4, 0(R1)
+      SUBI  R1, R1, #8
+      BNE   R1, R2, LOOP

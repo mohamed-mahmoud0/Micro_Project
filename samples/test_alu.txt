@@ -1,0 +1,5 @@
+; Math instructions only, for testing Part C1
+ADD.D F2, F0, F4
+mul.d f6, f2, f8
+ADDI R1, R0, #8
+SUBI R2, R1, 4
