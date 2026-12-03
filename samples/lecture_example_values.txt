@@ -1,0 +1,6 @@
+; Starting values for lecture_example.txt (addresses 32 and 48, both multiples of 8)
+R2 = 0
+R3 = 4
+F4 = 2.0
+M[32] = 6.0
+M[48] = 3.0
