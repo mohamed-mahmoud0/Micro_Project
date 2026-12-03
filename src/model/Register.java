@@ -7,6 +7,10 @@ public class Register {
     public String qi;                // null = value ready
 
     public Register copy() {
-        throw new UnsupportedOperationException("TODO Person 2");
+        Register c = new Register();
+        c.name = name;
+        c.value = value;
+        c.qi = qi;
+        return c;
     }
 }

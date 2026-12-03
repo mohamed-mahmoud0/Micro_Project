@@ -18,6 +18,25 @@ public class ReservationStation {
     public int freeFrom;             // first cycle it can take a new instruction
 
     public ReservationStation copy() {
-        throw new UnsupportedOperationException("TODO Person 2");
+        ReservationStation c = new ReservationStation();
+        c.tag = tag;
+        c.type = type;
+        c.busy = busy;
+        c.op = op;
+        c.vj = vj;
+        c.vk = vk;
+        c.qj = qj;
+        c.qk = qk;
+        c.vjCycle = vjCycle;
+        c.vkCycle = vkCycle;
+        c.a = a;
+        c.remaining = remaining;
+        c.started = started;
+        c.done = done;
+        c.blocked = blocked;
+        c.result = result;
+        c.row = (row == null) ? null : row.copy();  // the row keeps changing
+        c.freeFrom = freeFrom;
+        return c;
     }
 }
