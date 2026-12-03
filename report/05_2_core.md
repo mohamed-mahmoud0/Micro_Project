@@ -1,4 +1,4 @@
-# Tomasulo core
+# Tomasulo core and the regular-pipeline switch
 
 Owner: Person 2
 

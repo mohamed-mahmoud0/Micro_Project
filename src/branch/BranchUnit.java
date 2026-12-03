@@ -6,7 +6,12 @@ import model.RegisterFile;
 import model.ReservationStation;
 
 /** Prediction, blocking, and saving/restoring the registers. Owner: Person 4.
- *  Signatures are a proposal: Persons 2 and 4 agree on them on Day 1. */
+ *  Signatures are a proposal: Persons 2 and 4 agree on them on Day 1.
+ *
+ *  DISCUSS (in-order mode, see Open questions in docs/PROJECT_PLAN.md)
+ *  - Persons 2, 4: how does a branch resolve with no prediction? onIssue always predicts, and
+ *    resolve only returns a next index after a wrong guess.
+ */
 public class BranchUnit {
     /** Is a branch still waiting? */
     public boolean hasUnresolved() {

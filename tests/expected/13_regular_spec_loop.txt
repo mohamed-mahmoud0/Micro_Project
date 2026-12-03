@@ -1,3 +1,4 @@
-; Test 13: program 05_spec_loop in regular pipeline mode. Owner: Person 6
+; Test 13: program 05_spec_loop in regular pipeline mode. Owner: Person 2 (Person 6 works out the table)
 ; instruction | issue | exec start | exec end | write
+; DISCUSS first: can two instructions start in the same cycle, and when does a load/store count as started?
 ; TODO work out by hand

@@ -15,6 +15,9 @@ public class Config {
     public int missPenalty;
     public int memorySize;
 
+    /** True = regular pipeline (no out-of-order execution). */
+    public boolean inOrder;
+
     public final Map<String, Double> startRegisters = new LinkedHashMap<>();
     public final Map<Integer, Double> startMemory = new LinkedHashMap<>();
 

@@ -40,6 +40,12 @@ import model.TimingRow;
  *      the last address cycle, which reproduces the lecture trace.
  *   d. Load: waits for the CDB. Store: writes memory in the write-result step of the next
  *      cycle, records that as its write cycle, and frees its buffer (no CDB).
+ *
+ *  DISCUSS (in-order mode, see Open questions in docs/PROJECT_PLAN.md)
+ *  - Persons 2, 3, 6: when does a load or store count as started?
+ *    Suggestion: when its address calculation starts.
+ *  - Persons 2, 3: how do the buffers follow the in-order start rule? executeCycle has no way
+ *    to know whether earlier instructions in the other stations have started.
  */
 public class LoadStoreUnit {
 

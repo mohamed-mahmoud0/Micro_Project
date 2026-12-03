@@ -24,6 +24,7 @@ CSEN 702 Microprocessors · Winter 2026 · Groups of 6
 | Dec 3 | **Address calculations *start* in program order and may overlap.** The earlier wording ("only after every earlier load/store has one") contradicted the lecture trace (2nd L.D executes 3–4 while the 1st executes 2–3). | 1.4, Person 3 |
 | Dec 3 | **Hit latency 0 defined:** the cache access takes no cycles and does not occupy the cache. | 1.4 |
 | Dec 3 | Added open questions for the TA and a proposed workload rebalance. | [Open questions](#open-questions) |
+| Dec 3 | **Regular pipeline moved from Person 6 to Person 2.** It is now a switch in the same engine, not a second simulator; the `pipeline` package is gone. Person 6 keeps tests and the report, works out the expected in-order tables, and helps whoever is behind from Dec 6. Test 13 moves to Person 2. | 1.3, 1.5, Person 2, Person 5, Person 6, Part 3 |
 
 ---
 
@@ -134,6 +135,12 @@ The lecture's loop example (L13) never needed a prediction: integer instructions
 - **Priority 2:** otherwise the oldest instruction (earliest issue cycle) wins.
 - Losers keep their result in their station and try again next cycle. The station stays busy until it writes.
 
+### Regular pipeline (no out-of-order)
+
+- The spec's "no out-of-order" mode is a **switch in the same engine**, not a second simulator. Same stations, registers, cache, latencies and GUI tables.
+- When it is on, two extra rules apply: an instruction may not start executing until every earlier instruction has started, and at a branch issue stops until the branch resolves (no prediction, so nothing is ever blocked or flushed).
+- Running the same program in both modes shows how much time Tomasulo saves, for example an independent `ADD.D` that no longer waits behind a load that misses.
+
 ## 1.4 Timing rules
 
 These rules reproduce the lecture traces (L11–12 Example 1, L13 loop). The code, the hand-worked test answers and the report must all use exactly these rules.
@@ -174,11 +181,10 @@ Plain Java 17+ with no external libraries. The GUI uses Swing, which ships with 
 |---|---|---|
 | `model` | Shared data classes: `OpType`, `StationType`, `Instruction`, `TimingRow`, `ReservationStation`, `LoadStoreBuffer`, `Register`, `RegisterFile`, `Config`, `CycleSnapshot` | Shared (Day 1 meeting), Person 2 keeps it |
 | `input` | Reading the code file, the settings defaults and checks, loading starting values | Person 1 |
-| `core` | The `Simulator`: the clock, issue, execute, write result, CDB choice, snapshots | Person 2 |
+| `core` | The `Simulator`: the clock, issue, execute, write result, CDB choice, snapshots, and the in-order (regular pipeline) switch | Person 2 |
 | `memory` | Byte memory, the cache, the load/store buffers | Person 3 |
 | `branch` | The predictor and branch handling (blocking, flush, `Qi`/value restore) | Person 4 |
 | `gui` | Settings window, main window with all tables, cycle buttons | Person 5 |
-| `pipeline` | The regular in-order pipeline | Person 6 |
 | `tests/` (folder) | Test programs, expected answers, the runner that checks them | Person 6 |
 
 **The rule that lets six people work in parallel: the engine never touches the GUI, and the GUI never changes the engine.**
@@ -198,7 +204,7 @@ Plain Java 17+ with no external libraries. The GUI uses Swing, which ships with 
 | `ReservationStation` | FP add, FP mul or integer station | tag, busy, op, Vj, Vk, Qj, Qk, the cycle each operand arrived, A (immediate), remaining cycles, started, done, blocked, result, timing row, free-from cycle |
 | `LoadStoreBuffer` | Load or store buffer | tag, busy, op, base value or tag, offset, address (unknown until computed), store value or tag, phase, remaining cycles, blocked, hit or miss, result, timing row |
 | `Register` / `RegisterFile` | The FP and integer registers | each register: value and Qi tag; the file: F0–F31 and R0–R31, get a register by name, **save all Qi tags and values, restore saved Qi tags and values** *(revised Dec 3)* |
-| `Config` | Everything the user sets | latency per instruction type, size per station type, cache size, block size, hit latency, miss penalty, memory size, starting register values, starting memory values; a defaults function |
+| `Config` | Everything the user sets | latency per instruction type, size per station type, cache size, block size, hit latency, miss penalty, memory size, in-order switch, starting register values, starting memory values; a defaults function |
 | `CycleSnapshot` | What the GUI shows for one cycle | cycle, finished, timing rows, stations, load and store buffers, registers, cache lines, hits, misses, queue, predictor table, events, what went on the CDB |
 
 Simplest is to store every value as a `double` (integer registers too) and cast to an integer for `ADDI`/`SUBI` and addresses. `R0` is always 0.
@@ -233,11 +239,11 @@ Six owners, one module each. Every owner also writes their module's report secti
 | # | Role | In one line | Starts |
 |---|---|---|---|
 | 1 | Input | Turns the `.txt` file and the user's settings into objects everyone uses | Day 1 |
-| 2 | Tomasulo core | The clock: issue, execute, write result, CDB, snapshots | Day 1 |
+| 2 | Tomasulo core | The clock: issue, execute, write result, CDB, snapshots, plus the regular-pipeline switch | Day 1 |
 | 3 | Memory | Load/store buffers, address clashes, memory, cache | Day 1 (cache + memory need nobody) |
 | 4 | Branches | Predictor, blocking, flush, Qi/value save and restore | Day 1 (predictor needs nobody) |
 | 5 | GUI | Every screen and table, cycle navigation | Day 1 (fake snapshots) |
-| 6 | Regular pipeline, tests, report | In-order mode, hand-worked test answers, report, zip | Day 1 (test programs) |
+| 6 | Tests and report | Test programs with hand-worked answers, test runner, report, zip; helps whoever is behind | Day 1 (test programs) |
 
 ## Timeline
 
@@ -247,12 +253,12 @@ Six owners, one module each. Every owner also writes their module's report secti
 | Fri Dec 4 | Person 1: parser + Config done and pushed. Person 2: stations, registers, issue. |
 | Sat Dec 5 | Person 2: execute + CDB + write. Persons 3/4: tested standalone pieces. Person 5: tables on fake snapshots. |
 | Sun Dec 6 | Person 2: core skeleton runs FP + ADDI code. Persons 3 and 4 plug in. **Evening check-in: if the core is not running, Person 1 joins Person 2.** |
-| Mon Dec 7 | Address clashes, flush + restore, cache/predictor panels, regular pipeline. |
+| Mon Dec 7 | Address clashes, flush + restore, cache/predictor panels, regular-pipeline switch (Person 2). |
 | Tue Dec 8 | Integration day: GUI on the real engine, all tests run. |
 | Wed Dec 9 | Bug fixing, final test run, report sections in, 30-minute walkthrough per module. |
 | Thu Dec 10 | Buffer. Package the `TeamXX` zip and submit before 11:59 PM. |
 
-If the core slips past Dec 6, Person 1 (lightest load after Dec 4) helps Person 2. Persons 3 and 4 never wait: they build against the function list in 1.5 and test standalone.
+If the core slips past Dec 6, Person 1 (lightest load after Dec 4) helps Person 2. From Dec 6, Person 6 also helps whichever module is behind. Persons 3 and 4 never wait: they build against the function list in 1.5 and test standalone.
 
 ## Person 1 — Input (parser + settings)
 
@@ -287,7 +293,8 @@ If the core slips past Dec 6, Person 1 (lightest load after Dec 4) helps Person 
 - [ ] A register takes a broadcast value only if its `Qi` equals that tag (this handles WAW).
 - [ ] Finished = `pc` past the end of the program and nothing busy.
 - [ ] A console printout of each cycle, so everyone can debug before the GUI exists.
-- [ ] Report section: the cycle order, the CDB rule, how renaming removes WAR and WAW.
+- [ ] Regular pipeline as a **switch in the same engine** (the spec's "no out-of-order" mode), reusing everything else. When it is on, two extra rules apply: an instruction may not start executing until every earlier instruction has started, and at a branch issue stops until the branch resolves (no prediction, so nothing is ever blocked or flushed). Stations, registers, cache and the GUI tables stay the same. Person 6 works out the expected in-order tables to check it.
+- [ ] Report section: the cycle order, the CDB rule, how renaming removes WAR and WAW, and the regular-pipeline switch.
 
 **Done when:** L11–12 Example 1 with the lecture latencies (and hit latency and miss penalty 0) gives exactly the lecture's table: issue 1–6; `L.D` 2…3 / 4, `L.D` 3…4 / 5, `MUL.D` 6…15 / 16, `SUB.D` 6…7 / 8, `DIV.D` 17…56 / 57, `ADD.D` 9…10 / 11.
 
@@ -335,18 +342,19 @@ If the core slips past Dec 6, Person 1 (lightest load after Dec 4) helps Person 
 - [ ] Colours: blocked rows in one colour, flushed rows greyed out, the CDB winner highlighted.
 - [ ] Errors from the parser or the settings checks shown in a message box, never a crash.
 - [ ] 3–4 hand-made fake snapshots so the GUI works before the engine does.
-- [ ] Regular-pipeline mode: show its timing table in the same timing panel.
+- [ ] Regular-pipeline mode: set the in-order switch in the `Config`; its timing table shows in the same timing panel.
 - [ ] Report section: screenshots of each panel, how to run.
 
 **Done when:** every panel shows real data on Dec 8, and a full run of the spec loop can be stepped forward and back without errors.
 
-## Person 6 — Regular pipeline, tests, report
+## Person 6 — Tests and report
 
-**Owns:** the `pipeline` package, the `tests/` folder, the report and the zip.
+**Owns:** the `tests/` folder, the test runner, the report and the zip.
 
-- [ ] Regular pipeline producing the same kind of timing table, with the same latencies and cache rules. Proposed rules (**confirm with the TA**): instructions issue and start executing in order; an instruction starts only when its source registers have been written (RAW) and the previous writer of its destination has written (WAW); one write per cycle; at a branch, fetching stops until it resolves (no prediction).
 - [ ] Write the test programs in Part 3, each with a hand-worked expected table (issue / execute start…end / write) following section 1.4.
 - [ ] A test runner that runs every test through the simulator without the GUI and compares with the expected answers; prints PASS/FAIL and the differences.
+- [ ] Work out by hand the expected regular-pipeline tables for tests 1, 5 and 6, and check Person 2's in-order switch against them.
+- [ ] From Dec 6: help whichever module is behind (most likely the core or the memory module).
 - [ ] From Dec 8: run all tests after every fix, and report mismatches to the owner.
 - [ ] Report: introduction, design decisions, timing rules, code structure, test chapter with expected vs actual and screenshots, work split. Collect each owner's section by Dec 9.
 - [ ] Package `TeamXX.zip`: source, report, names/IDs/tutorials text file. Submit on Dec 10.
@@ -358,8 +366,13 @@ If the core slips past Dec 6, Person 1 (lightest load after Dec 4) helps Person 
 Settle these this week; until then, build to the rules above.
 
 1. **Load/store timing (ask the TA).** We use own latency + hit latency (+ miss penalty). If the TA expects only one of these, every load in every test changes.
-2. **Meaning of "regular pipeline" (ask the TA).** Our proposal is in-order issue/start with RAW/WAW waits. The TA may mean the classic 5-stage IF/ID/EX/MEM/WB pipeline instead.
-3. **Workload (team decision).** Person 6 carries the pipeline, all hand-worked tests, the runner, the report and the zip. Proposal: after the parser is done on Dec 4, Person 1 takes the regular pipeline (or half the hand-worked tests).
+2. **Meaning of "regular pipeline" (ask the TA).** Our proposal is the in-order switch in 1.3. The TA may mean the classic 5-stage IF/ID/EX/MEM/WB pipeline instead.
+3. **Start order in regular-pipeline mode (Persons 2, 3 and 6).** Person 6 needs both answers before working out the Test 13 tables.
+   - May two instructions start in the same cycle, or must the earlier one have started in an earlier cycle? In the lecture example, `MUL.D` and `SUB.D` both get their operand at 5: `SUB.D` starts at 6 if allowed, at 7 if not.
+   - When does a load or store count as started? Suggestion: when its address calculation starts.
+4. **How the in-order switch reaches the other modules.** Persons 2 and 3: how load/store buffers follow the start rule. Persons 2 and 4: how a branch resolves with no prediction.
+
+Items 3 and 4 are also marked `DISCUSS` in the code and test files. Delete the comment once the team decides.
 
 ---
 
@@ -383,7 +396,7 @@ Each test is a `.txt` program plus a hand-worked expected table. The simulator m
 | 10 | Branch waiting on a load that misses | Long blocked period, Qi restore on mispredict | 4 | 1 |
 | 11 | Forward branch over an if-block, taken and not taken | Counter changes, flush both ways | 4 | 2 |
 | 12 | Bad input file | Clear errors, no crash | 1 | 2 |
-| 13 | Tests 1, 5, 6 in regular pipeline mode | In-order mode, Tomasulo speed-up | 6 | 2 |
+| 13 | Tests 1, 5, 6 in regular pipeline mode | In-order switch, Tomasulo speed-up | 2 | 2 |
 | 14 | Pre-branch instruction writes **during** the branch wait, a blocked instruction writes the same register, then the branch mispredicts | Restore brings back the pre-branch **value** (see 1.3) | 4 | 1 |
 
 ## 3.2 Report outline
@@ -392,7 +405,7 @@ Each test is a `.txt` program plus a hand-worked expected table. The simulator m
 2. Design decisions and why (section 1.3)
 3. Timing rules (section 1.4)
 4. Code structure: packages, classes, `step()` and snapshots
-5. Modules: Input; Core; Memory with the addressing strategy; Branches with our flush approach; GUI; Regular pipeline
+5. Modules: Input; Core (including the regular-pipeline switch); Memory with the addressing strategy; Branches with our flush approach; GUI
 6. Test cases: program, expected vs actual, screenshots
 7. Work split
 
