@@ -24,6 +24,8 @@ CSEN 702 Microprocessors · Winter 2026 · Groups of 6
 | Dec 3 | **Address calculations *start* in program order and may overlap.** The earlier wording ("only after every earlier load/store has one") contradicted the lecture trace (2nd L.D executes 3–4 while the 1st executes 2–3). | 1.4, Person 3 |
 | Dec 3 | **Hit latency 0 defined:** the cache access takes no cycles and does not occupy the cache. | 1.4 |
 | Dec 3 | Added open questions for the TA and a proposed workload rebalance. | [Open questions](#open-questions) |
+| Dec 3 | **Address clashes stall issue, as in L13 slides 32–34 and Quiz 3.** A load/store issues only when a buffer is free, its base register is ready (load buffers have no Qj in the lecture) and no earlier unfinished load/store overlaps its bytes; otherwise issue stops (FIFO). The address is computed at issue. The clashing instruction issues the cycle after the earlier access writes back (Quiz 3 V2: `L.D` writes 10, `S.D` issues 11). The core calls `canIssue` before issuing a load/store. Replaces "address calculations start in program order". | 1.3, 1.4, 1.5, Person 2, Person 3 |
+| Dec 3 | **Hit-under-miss** (Quiz 3): at most one miss and one hit in progress; a hit may run during a miss, a second miss waits. Replaces "only one cache access at a time". | 1.3, Person 3 |
 | Dec 3 | **Regular pipeline moved from Person 6 to Person 2.** It is now a switch in the same engine, not a second simulator; the `pipeline` package is gone. Person 6 keeps tests and the report, works out the expected in-order tables, and helps whoever is behind from Dec 6. Test 13 moves to Person 2. | 1.3, 1.5, Person 2, Person 5, Person 6, Part 3 |
 
 ---
@@ -119,13 +121,14 @@ The lecture's loop example (L13) never needed a prediction: integer instructions
 - **Replacement:** LRU (L5–6 slide 28).
 - **Writes:** write-through (memory always correct) and write-allocate (a store miss brings the block in).
 - Accesses must be **aligned** to their size (a double at a multiple of 8, a word at a multiple of 4), so an access never spans two blocks. The parser/engine reports an error otherwise.
-- **Only one cache access at a time** (L13: two loads or two stores can't execute together). If several are ready, the oldest goes first.
+- **Hit-under-miss** (Quiz 3): at most one miss and one hit in progress at a time. A hit may use the cache while a miss is being served; a second miss waits for the first. An access to the block a miss is still bringing in waits for that miss. If several are ready, the oldest goes first. *(revised Dec 3)*
 
 ### Address clashes (L13 slides 26–34)
 
-- Effective address calculations **start** in program order (see 1.4).
-- A **load** may not access the cache while an earlier, unfinished **store** overlaps its bytes (RAW through memory).
-- A **store** may not access the cache while an earlier, unfinished **load or store** overlaps its bytes (WAR and WAW through memory).
+- The clash check happens **at issue**, as in L13 slides 32–34: the address (offset + base) is computed when the load/store reaches the head of the queue, so its **base register must be ready** (load buffers have no Qj in the lecture). A store's *value* may still be pending (V/Q). *(revised Dec 3)*
+- A **load** may not issue while an earlier, unfinished **store** overlaps its bytes (RAW through memory).
+- A **store** may not issue while an earlier, unfinished **load or store** overlaps its bytes (WAR and WAW through memory).
+- While it cannot issue, **issue stalls** and nothing behind it issues (FIFO). "Unfinished" lasts up to and including the earlier access's write cycle, so it issues the cycle after (Quiz 3 V2: `L.D` writes 10, `S.D` issues 11).
 - **Overlap = the byte ranges intersect**, not just equal start addresses. An 8-byte `L.D` at 96 clashes with a 4-byte `SW` at 100.
 
 ### Two results on the CDB in the same cycle
@@ -154,9 +157,9 @@ These rules reproduce the lecture traces (L11–12 Example 1, L13 loop). The cod
 
 ### Loads and stores
 
-1. **Address calculation** (offset + base register), once the base register is ready. Calculations **start in program order**: a buffer may start only after every earlier load/store has *started* its calculation. Calculations may overlap. It takes the user's latency for that load/store type. *(revised Dec 3)*
-2. **Clash check.** If an earlier access overlaps, wait.
-3. **Cache access**, when the cache is free: hit latency on a hit, hit latency + miss penalty on a miss. Hit or miss is decided, and the cache updated, when the access starts. **If the access takes 0 cycles** (hit latency 0 on a hit), it happens at the end of the address calculation and does not occupy the cache. *(added Dec 3)*
+1. **Issue** only when a buffer is free, the base register is ready and there is no clash (1.3); the address is computed at issue. *(revised Dec 3)*
+2. **Execute** from the cycle after issue, taking the user's latency for that load/store type. A load/store counts as *started* (for the regular-pipeline switch) at the first cycle of this latency.
+3. **Cache access**, when a cache slot is free (hit-under-miss, 1.3): hit latency on a hit, hit latency + miss penalty on a miss. Hit or miss is decided, and the cache updated, when the access starts. **If the access takes 0 cycles** (hit latency 0 on a hit), it happens in the last latency cycle and does not occupy the cache. *(added Dec 3)*
 4. A **load** then writes on the CDB like any result. A **store** writes memory at the end of its access, does not use the CDB, and records that cycle as its write cycle. A store needs its value (`V`) before step 3.
 
 Total load/store time = own latency + hit latency (+ miss penalty). Example: `L.D` = 2, hit = 1, penalty = 10 gives 3 cycles on a hit, 13 on a miss. The lecture examples each used only one of these numbers; we use all of them so every user input has an effect. *(Confirm with the TA — see [Open questions](#open-questions).)*
@@ -215,11 +218,12 @@ The names are suggestions; Persons 2, 3 and 4 agree on the exact methods on Day 
 
 | Module | Ability | What it does |
 |---|---|---|
-| memory (`LoadStoreUnit`) | `hasFree` | Is there a free load or store buffer? |
-| | `issue` | Put a load/store into a buffer; read the base and store value or their tags |
-| | `executeCycle` | Address calculation, clash check, cache access, for all buffers |
+| memory (`LoadStoreUnit`) | `canIssue` | null if this load/store may issue now; otherwise why not (no free buffer, base not ready, address clash), and issue stalls *(added Dec 3)* |
+| | `hasFree` | Is there a free load or store buffer? |
+| | `issue` | Put a load/store into a buffer; compute its address; read the store value or its tag |
+| | `executeCycle` | Latency countdown and cache access, for all buffers |
 | | `loadsReadyForCdb` | Loads that finished and want the CDB |
-| | `onCdb` | Grab base registers / store values being broadcast |
+| | `onCdb` | Grab store values being broadcast |
 | | `writeFinishedStores` | Finished stores write memory and free their buffer (no CDB) |
 | | `free`, `unblockAll`, `flushBlocked` | Free a load after it wrote; unblock or flush after a branch |
 | branch (`BranchUnit`) | `hasUnresolved` | Is a branch still waiting? |
@@ -286,7 +290,7 @@ If the core slips past Dec 6, Person 1 (lightest load after Dec 4) helps Person 
 - [ ] Create the `Simulator` from the program and the `Config`: the stations with tags A1…, M1…, I1… in the configured numbers, both register files with their starting values, a `LoadStoreUnit` and a `BranchUnit`.
 - [ ] Fetch: a `pc` (index of the next instruction). The queue shown in the GUI is the next few instructions from `pc`. After a branch issues, `pc` is the predicted index.
 - [ ] `step`: write result, then execute, then issue (section 1.4), then return a snapshot.
-- [ ] Issue: find a free station of the right type (free from the cycle after it was released). Read each operand as a value or a `Qi` tag; set the destination's `Qi`; create a `TimingRow`; mark it blocked if a branch is waiting. Loads and stores go to the `LoadStoreUnit`; branches call the `BranchUnit`.
+- [ ] Issue: find a free station of the right type (free from the cycle after it was released). Read each operand as a value or a `Qi` tag; set the destination's `Qi`; create a `TimingRow`; mark it blocked if a branch is waiting. Loads and stores go to the `LoadStoreUnit`: call `canIssue` first and stall issue while it gives a reason (no free buffer, base not ready, address clash); branches call the `BranchUnit`.
 - [ ] Execute: start an instruction when it is not blocked, it was issued in an earlier cycle, and both operands arrived in an earlier cycle. Count down the latency. Compute the result (FP add/sub/mul/div, ADDI/SUBI). Record the start and end cycles.
 - [ ] Branch finished: ask the `BranchUnit` to resolve. Right guess: unblock everything. Wrong guess: free every blocked station and buffer, mark their rows flushed, **restore the saved Qi tags and values**, set `pc` to the correct index.
 - [ ] Write result: among finished instructions, pick the winner (branch-needed tags first, then the oldest). Broadcast to stations, registers, the `LoadStoreUnit` and the `BranchUnit`. Free the station. Record the write cycle.
@@ -306,10 +310,10 @@ If the core slips past Dec 6, Person 1 (lightest load after Dec 4) helps Person 
 - [ ] Cache: number of lines = cache size / block size. Each line: valid, block number, last-used cycle, a copy of the block's bytes for display. An access says hit or miss; on a miss it fills an empty line or the least recently used one. Count hits and misses.
 - [ ] Write-through + write-allocate: a store always updates memory; on a miss it also brings the block in; on a hit it updates the cached copy.
 - [ ] Load buffers L1… and store buffers S1… in the configured numbers.
-- [ ] Issue: take the base register's value or tag and the offset; stores also take the value register's value or tag; loads set the destination's `Qi`.
-- [ ] Address step: calculations **start in program order** (a buffer may start once every earlier load/store has started its calculation) and may overlap. It takes that op's latency. *(revised Dec 3)*
-- [ ] Clash check (section 1.3), using overlapping byte ranges, against earlier unfinished accesses.
-- [ ] One cache access at a time; if several are ready, the oldest goes first. Access time = hit latency, plus the miss penalty on a miss. A 0-cycle access happens at the end of the address calculation and does not occupy the cache.
+- [ ] `canIssue`: a free buffer, the base register ready, and no clash (section 1.3, overlapping byte ranges, against earlier unfinished accesses up to their write cycle). *(revised Dec 3)*
+- [ ] Issue: compute the address (offset + base); stores also take the value register's value or tag; loads set the destination's `Qi`.
+- [ ] Execute: the op's latency from the cycle after issue, then the cache access. *(revised Dec 3)*
+- [ ] Hit-under-miss: at most one miss and one hit in progress; if several are ready, the oldest goes first. Access time = hit latency, plus the miss penalty on a miss. A 0-cycle access happens in the last latency cycle and does not occupy the cache. *(revised Dec 3)*
 - [ ] Loads: after the access, read the value and wait for the CDB. Stores: need their value before accessing; at the end of the access, write memory, record the write cycle, free the buffer.
 - [ ] Alignment check: the address must be a multiple of the access size, otherwise an error event.
 - [ ] Report section: how an address splits into block number and offset (with an example using your block size), LRU, write policy, the clash rule.
@@ -369,7 +373,7 @@ Settle these this week; until then, build to the rules above.
 2. **Meaning of "regular pipeline" (ask the TA).** Our proposal is the in-order switch in 1.3. The TA may mean the classic 5-stage IF/ID/EX/MEM/WB pipeline instead.
 3. **Start order in regular-pipeline mode (Persons 2, 3 and 6).** Person 6 needs both answers before working out the Test 13 tables.
    - May two instructions start in the same cycle, or must the earlier one have started in an earlier cycle? In the lecture example, `MUL.D` and `SUB.D` both get their operand at 5: `SUB.D` starts at 6 if allowed, at 7 if not.
-   - When does a load or store count as started? Suggestion: when its address calculation starts.
+   - When does a load or store count as started? **Decided (Person 3):** at the first cycle of its execute latency (the address itself is computed at issue).
 4. **How the in-order switch reaches the other modules.** Persons 2 and 3: how load/store buffers follow the start rule. Persons 2 and 4: how a branch resolves with no prediction.
 
 Items 3 and 4 are also marked `DISCUSS` in the code and test files. Delete the comment once the team decides.

@@ -23,40 +23,67 @@ import model.TimingRow;
  *                     if a load won, set its row.write and call free(tag, t).
  *   2. Execute:       executeCycle(t); then, if a branch resolves in this cycle,
  *                     unblockAll() or flushBlocked() (see the note on those two methods).
- *   3. Issue:         hasFree(op, t), then issue(...).
+ *   3. Issue:         if canIssue(...) returns null, issue(...); otherwise issue stalls
+ *                     and nothing behind this instruction issues either (FIFO).
  *
- * Life of a load/store:
- *   a. Address: once the base register is ready, and once every earlier load/store has
- *      started its own address calculation (program order; calculations may overlap).
- *      Takes the op's latency.
- *   b. Clash check: a load waits for every earlier unfinished store whose bytes overlap;
- *      a store waits for every earlier unfinished load or store whose bytes overlap.
- *      "Unfinished" = still holds its buffer (a load until it wrote on the CDB, a store
- *      until it wrote memory). An earlier access whose address is still unknown also
- *      makes it wait, since it might overlap.
- *   c. Cache access: one at a time, oldest ready first. Hit latency on a hit, hit latency
- *      + miss penalty on a miss; hit/miss is decided when the access starts. A store also
- *      needs its value first. If the access takes 0 cycles (hit latency 0), it happens in
- *      the last address cycle, which reproduces the lecture trace.
- *   d. Load: waits for the CDB. Store: writes memory in the write-result step of the next
- *      cycle, records that as its write cycle, and frees its buffer (no CDB).
+ * Rules (lectures L11-12 slides 17-23, L13 slides 26-34, Quiz 3):
+ *   Issue   A load/store issues only when (1) a buffer of its kind is free, (2) its base
+ *           register is ready (load buffers have no Qj, as in the lecture), and (3) no earlier
+ *           unfinished load/store clashes with it. The address (offset + base) is computed at
+ *           issue and shown in the buffer straight away. A store's VALUE may still be pending
+ *           (V/Q fields), as in the lecture.
+ *   Clash   A load clashes with an earlier store, a store with an earlier load or store, when
+ *           their byte ranges overlap. "Unfinished" lasts up to and including the earlier
+ *           access's write cycle, so the stalled instruction issues the cycle after
+ *           (Quiz 3 V2: L.D writes at 10, the clashing S.D issues at 11).
+ *   Execute Starts the cycle after issue (never while blocked by a branch) and takes the op's
+ *           latency; then the cache access takes the hit latency, plus the miss penalty on a
+ *           miss. Hit or miss is decided, and the cache updated, when the access starts. A
+ *           0-cycle access (hit latency 0 on a hit) happens in the last latency cycle.
+ *   Cache   Hit-under-miss: at most one miss and one hit in progress at a time; a hit may run
+ *           while a miss is being served, a second miss waits. An access to the block that
+ *           the current miss is still bringing in waits for that miss to finish. When several
+ *           buffers are ready, the oldest goes first. A store also needs its value first.
+ *   Finish  A load writes on the CDB like any result. A store writes memory in the
+ *           write-result step of the next cycle, records that as its write cycle, and frees
+ *           its buffer (no CDB).
  *
  *  DISCUSS (in-order mode, see Open questions in docs/PROJECT_PLAN.md)
- *  - Persons 2, 3, 6: when does a load or store count as started?
- *    Suggestion: when its address calculation starts.
+ *  - Decided (Person 3): a load or store counts as started when its execution starts
+ *    (the first cycle of its latency).
  *  - Persons 2, 3: how do the buffers follow the in-order start rule? executeCycle has no way
  *    to know whether earlier instructions in the other stations have started.
  */
 public class LoadStoreUnit {
+
+    /** An access that just finished but still counts as "unfinished" in its write cycle. */
+    private static final class Retiring {
+        final String tag;
+        final boolean isLoad;
+        final int address;
+        final int bytes;
+        final int writeCycle;
+
+        Retiring(LoadStoreBuffer b, int writeCycle) {
+            this.tag = b.tag;
+            this.isLoad = b.isLoad();
+            this.address = b.address;
+            this.bytes = b.op.accessBytes();
+            this.writeCycle = writeCycle;
+        }
+    }
 
     private final Config config;
     private final ByteMemory memory;
     private final Cache cache;
     private final List<LoadStoreBuffer> loadBuffers = new ArrayList<>();
     private final List<LoadStoreBuffer> storeBuffers = new ArrayList<>();
+    private final List<Retiring> retiring = new ArrayList<>();
     private final List<String> events = new ArrayList<>();
     private long nextSeq = 0;
-    private int cacheFreeFrom = 1;   // first cycle a new cache access may start
+    private int missBusyUntil = 0;   // last cycle of the miss in progress (0 = none)
+    private int missBlock = -1;      // block that miss is bringing in
+    private int hitBusyUntil = 0;    // last cycle of the hit in progress (0 = none)
     private int currentCycle = 0;    // cycle of the last executeCycle call
 
     public LoadStoreUnit(Config config, ByteMemory memory, Cache cache) {
@@ -81,27 +108,45 @@ public class LoadStoreUnit {
     }
 
     /**
-     * Puts a load or store into a buffer and returns its tag (null if none is free).
-     * Reads the base (and, for a store, the value) as a value or a tag; a load sets its
-     * destination's Qi to the buffer's tag. Fills row.issue.
+     * Can this load/store issue in this cycle? Returns null if yes, otherwise the reason it
+     * must wait (no free buffer, base register not ready, or an address clash). While it
+     * returns a reason, the core stalls issue. Throws MemoryAccessException if the address
+     * is unaligned or outside memory.
+     */
+    public String canIssue(Instruction instruction, RegisterFile registers, int cycle) {
+        OpType op = instruction.op;
+        if (findFree(op, cycle) == null) {
+            return "no free " + (op.isLoad() ? "load" : "store") + " buffer";
+        }
+        Register base = registers.get(instruction.src1);
+        if (base.qi != null) {
+            return "base " + instruction.src1 + " not ready (waits for " + base.qi + ")";
+        }
+        int address = addressOf(instruction, base);
+        return clashWith(op.isLoad(), address, op.accessBytes(), cycle);
+    }
+
+    /**
+     * Puts a load or store into a buffer and returns its tag, or null if canIssue says it
+     * may not issue. Computes the address; a store reads its value as a value or a tag;
+     * a load sets its destination's Qi to the buffer's tag. Fills row.issue.
      */
     public String issue(Instruction instruction, RegisterFile registers, TimingRow row, boolean blocked, int cycle) {
+        if (canIssue(instruction, registers, cycle) != null) return null;
         LoadStoreBuffer b = findFree(instruction.op, cycle);
-        if (b == null) return null;
+        Register base = registers.get(instruction.src1);
 
         b.busy = true;
         b.op = instruction.op;
-        b.phase = Phase.WAIT_BASE;
+        b.phase = Phase.WAITING;
+        b.baseValue = base.value;
         b.offset = instruction.imm;
+        b.address = addressOf(instruction, base);
         b.issueCycle = cycle;
         b.seq = nextSeq++;
         b.blocked = blocked;
         b.row = row;
         row.issue = cycle;
-
-        Register base = registers.get(instruction.src1);       // base register
-        if (base.qi == null) b.baseValue = base.value;
-        else b.baseTag = base.qi;
 
         if (instruction.op.isStore()) {
             Register value = registers.get(instruction.src2);  // value register
@@ -111,8 +156,39 @@ public class LoadStoreUnit {
             registers.get(instruction.dest).qi = b.tag;
         }
 
-        events.add(b.tag + ": issued " + instruction.text + (blocked ? " (blocked by branch)" : ""));
+        events.add(b.tag + ": issued " + instruction.text + ", address = " + b.offset + " + "
+                + (int) b.baseValue + " = " + b.address + " (block " + cache.blockNumber(b.address)
+                + ", offset " + cache.offset(b.address) + ")" + (blocked ? ", blocked by branch" : ""));
         return b.tag;
+    }
+
+    private int addressOf(Instruction instruction, Register base) {
+        int address = (int) base.value + instruction.imm;
+        try {
+            memory.checkAccess(address, instruction.op.accessBytes());
+        } catch (MemoryAccessException e) {
+            events.add("ERROR " + instruction.text + ": " + e.getMessage());
+            throw new MemoryAccessException(instruction.text + ": " + e.getMessage());
+        }
+        return address;
+    }
+
+    /** The earlier unfinished access that clashes with [address, address+bytes), or null. */
+    private String clashWith(boolean isLoad, int address, int bytes, int cycle) {
+        for (LoadStoreBuffer e : allBuffers()) {
+            if (!e.busy || (isLoad && e.isLoad())) continue;   // two loads never clash
+            if (overlaps(address, bytes, e.address, e.op.accessBytes())) {
+                return "address clash with " + e.tag + " (M[" + e.address + ".." + e.lastByte() + "])";
+            }
+        }
+        retiring.removeIf(r -> r.writeCycle < cycle);
+        for (Retiring r : retiring) {
+            if (isLoad && r.isLoad) continue;
+            if (overlaps(address, bytes, r.address, r.bytes)) {
+                return "address clash with " + r.tag + " (writes back this cycle)";
+            }
+        }
+        return null;
     }
 
     private LoadStoreBuffer findFree(OpType op, int cycle) {
@@ -128,19 +204,10 @@ public class LoadStoreUnit {
 
     // ==== Write result step ============================================================
 
-    /**
-     * Grabs base registers and store values being broadcast. Blocked buffers take them
-     * too; they just may not execute.
-     */
+    /** Grabs store values being broadcast. Blocked buffers take them too. */
     public void onCdb(String tag, double value, int cycle) {
-        for (LoadStoreBuffer b : allBuffers()) {
-            if (!b.busy) continue;
-            if (tag.equals(b.baseTag)) {
-                b.baseValue = value;
-                b.baseTag = null;
-                b.baseCycle = cycle;
-            }
-            if (tag.equals(b.storeTag)) {
+        for (LoadStoreBuffer b : storeBuffers) {
+            if (b.busy && tag.equals(b.storeTag)) {
                 b.storeValue = value;
                 b.storeTag = null;
                 b.storeCycle = cycle;
@@ -162,6 +229,7 @@ public class LoadStoreUnit {
     public void free(String tag, int cycle) {
         for (LoadStoreBuffer b : loadBuffers) {
             if (b.tag.equals(tag)) {
+                retiring.add(new Retiring(b, cycle));
                 b.clear(cycle + 1);
                 return;
             }
@@ -181,6 +249,7 @@ public class LoadStoreUnit {
                 cache.refresh(b.address);
                 b.row.write = cycle;
                 events.add(b.tag + ": wrote " + b.storeValue + " to M[" + b.address + "]");
+                retiring.add(new Retiring(b, cycle));
                 b.clear(cycle + 1);
             }
         }
@@ -188,116 +257,86 @@ public class LoadStoreUnit {
 
     // ==== Execute step =================================================================
 
-    /** Address calculation, clash check and cache access, for all buffers. */
+    /** Latency countdown and cache access, for all buffers. */
     public void executeCycle(int cycle) {
         currentCycle = cycle;
         List<LoadStoreBuffer> busy = new ArrayList<>();
         for (LoadStoreBuffer b : allBuffers()) if (b.busy) busy.add(b);
         busy.sort(Comparator.comparingLong(b -> b.seq));
 
-        addressStep(busy, cycle);
-        continueAccess(busy, cycle);
-        startOneAccess(busy, cycle);
+        for (LoadStoreBuffer b : busy) countLatency(b, cycle);
+        for (LoadStoreBuffer b : busy) continueAccess(b, cycle);
+        for (LoadStoreBuffer b : busy) tryStartAccess(b, cycle);   // oldest first
     }
 
-    /** a. Address calculation, started in program order. */
-    private void addressStep(List<LoadStoreBuffer> busy, int cycle) {
-        boolean allEarlierStarted = true;
-        for (LoadStoreBuffer b : busy) {
-            if (b.phase == Phase.WAIT_BASE && canAct(b, cycle)) {
-                if (b.issueCycle >= cycle) {
-                    waitFor(b, "just issued");
-                } else if (b.baseTag != null) {
-                    waitFor(b, "waiting for base from " + b.baseTag);
-                } else if (b.baseCycle >= cycle) {
-                    waitFor(b, "base arrived this cycle");
-                } else if (!allEarlierStarted) {
-                    waitFor(b, "earlier load/store has not started its address");
-                } else {
-                    b.phase = Phase.ADDRESS;
-                    b.remaining = config.latency.get(b.op);
-                    b.row.execStart = cycle;
-                    b.waitReason = null;
-                }
-            }
-            if (b.phase == Phase.ADDRESS) {
-                b.remaining--;
-                if (b.remaining == 0) computeAddress(b, cycle);
-            }
-            if (b.phase == Phase.WAIT_BASE) allEarlierStarted = false;
-        }
-    }
-
-    private void computeAddress(LoadStoreBuffer b, int cycle) {
-        b.address = (int) b.baseValue + b.offset;
-        try {
-            memory.checkAccess(b.address, b.op.accessBytes());
-        } catch (MemoryAccessException e) {
-            events.add("ERROR " + b.tag + ": " + e.getMessage());
-            throw new MemoryAccessException(b.tag + " (" + b.row.instruction.text + "): " + e.getMessage());
-        }
-        b.addressDoneCycle = cycle;
-        b.phase = Phase.WAIT_CLASH;
-        events.add(b.tag + ": address = " + b.offset + " + " + (int) b.baseValue + " = " + b.address
-                + " (block " + cache.blockNumber(b.address) + ", offset " + cache.offset(b.address) + ")");
-    }
-
-    /** Counts down the access already using the cache (at most one). */
-    private void continueAccess(List<LoadStoreBuffer> busy, int cycle) {
-        for (LoadStoreBuffer b : busy) {
-            if (b.phase == Phase.ACCESS && b.remaining > 0) {
-                b.remaining--;
-                if (b.remaining == 0) finishAccess(b, cycle);
-            }
-        }
-    }
-
-    /** c. Lets the oldest ready buffer start its cache access, if the cache is free. */
-    private void startOneAccess(List<LoadStoreBuffer> busy, int cycle) {
-        for (LoadStoreBuffer b : busy) {
-            if (b.phase != Phase.WAIT_CLASH || !canAct(b, cycle)) continue;
-
-            String reason = accessBlocker(b, busy, cycle);
-            if (reason != null) {
-                waitFor(b, reason);
-                continue;
-            }
+    private void countLatency(LoadStoreBuffer b, int cycle) {
+        if (b.phase == Phase.WAITING && canAct(b, cycle) && b.issueCycle < cycle) {
+            b.phase = Phase.EXECUTE;
+            b.remaining = config.latency.get(b.op);
+            b.row.execStart = cycle;
             b.waitReason = null;
-            b.hit = cache.access(b.address, cycle);
-            int time = accessTime(b.hit);
-            cacheFreeFrom = cycle + Math.max(time, 1);
-            events.add(b.tag + ": cache " + (b.hit ? "hit" : "miss") + " on block "
-                    + cache.blockNumber(b.address) + " (address " + b.address + "), " + time + " cycle(s)");
-            if (time == 0) {
-                finishAccess(b, cycle);
-            } else {
-                b.phase = Phase.ACCESS;
-                b.remaining = time - 1;    // this cycle is the first access cycle
-                if (b.remaining == 0) finishAccess(b, cycle);
+        }
+        if (b.phase == Phase.EXECUTE) {
+            b.remaining--;
+            if (b.remaining == 0) {
+                b.phase = Phase.WAIT_CACHE;
+                b.execDoneCycle = cycle;
             }
-            return;   // one cache access at a time
+        }
+    }
+
+    private void continueAccess(LoadStoreBuffer b, int cycle) {
+        if (b.phase == Phase.ACCESS && b.remaining > 0) {
+            b.remaining--;
+            if (b.remaining == 0) finishAccess(b, cycle);
+        }
+    }
+
+    private void tryStartAccess(LoadStoreBuffer b, int cycle) {
+        if (b.phase != Phase.WAIT_CACHE || !canAct(b, cycle)) return;
+        String reason = accessBlocker(b, cycle);
+        if (reason != null) {
+            waitFor(b, reason);
+            return;
+        }
+        b.waitReason = null;
+        b.hit = cache.access(b.address, cycle);
+        int time = accessTime(b.hit);
+        int lastCycle = cycle + Math.max(time, 1) - 1;
+        if (b.hit) {
+            hitBusyUntil = lastCycle;
+        } else {
+            missBusyUntil = lastCycle;
+            missBlock = cache.blockNumber(b.address);
+        }
+        events.add(b.tag + ": cache " + (b.hit ? "hit" : "miss") + " on block "
+                + cache.blockNumber(b.address) + " (address " + b.address + "), " + time + " cycle(s)");
+        if (time == 0) {
+            finishAccess(b, cycle);
+        } else {
+            b.phase = Phase.ACCESS;
+            b.remaining = time - 1;    // this cycle is the first access cycle
+            if (b.remaining == 0) finishAccess(b, cycle);
         }
     }
 
     /** Why b may not start its cache access in this cycle, or null if it may. */
-    private String accessBlocker(LoadStoreBuffer b, List<LoadStoreBuffer> busy, int cycle) {
-        int time = accessTime(cache.contains(b.address));
-        if (time > 0 ? b.addressDoneCycle >= cycle : b.addressDoneCycle > cycle) {
-            return "address just computed";
-        }
+    private String accessBlocker(LoadStoreBuffer b, int cycle) {
         if (!b.isLoad()) {
             if (b.storeTag != null) return "waiting for value from " + b.storeTag;
             if (b.storeCycle >= cycle) return "value arrived this cycle";
         }
-        for (LoadStoreBuffer e : busy) {
-            if (e.seq >= b.seq) break;               // only earlier ones matter
-            if (b.isLoad() && e.isLoad()) continue;  // two loads never clash
-            if (e.address < 0) return "address of earlier " + e.tag + " unknown";
-            if (overlaps(b.address, b.op.accessBytes(), e.address, e.op.accessBytes())) {
-                return "clash with " + e.tag + " (bytes " + e.address + ".." + e.lastByte() + ")";
-            }
+        int block = cache.blockNumber(b.address);
+        if (missBusyUntil >= cycle && block == missBlock) {
+            return "block " + block + " is still being brought in by a miss";
         }
-        if (cacheFreeFrom > cycle) return "cache busy";
+        boolean hit = cache.contains(b.address);
+        int time = accessTime(hit);
+        if (time > 0 ? b.execDoneCycle >= cycle : b.execDoneCycle > cycle) {
+            return "latency just finished";
+        }
+        if (hit && hitBusyUntil >= cycle) return "cache busy with another hit";
+        if (!hit && missBusyUntil >= cycle) return "cache busy with another miss";
         return null;
     }
 
@@ -348,7 +387,8 @@ public class LoadStoreUnit {
 
     /**
      * Wrong guess: frees every blocked buffer (reusable from the next cycle) and marks its
-     * timing row flushed. Blocked buffers never executed, so memory and cache need no undo.
+     * timing row flushed. Blocked buffers never executed, so memory and cache need no undo,
+     * and a flushed access no longer counts for address clashes.
      */
     public void flushBlocked() {
         for (LoadStoreBuffer b : allBuffers()) {

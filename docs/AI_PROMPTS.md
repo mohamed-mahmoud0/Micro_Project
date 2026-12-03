@@ -24,7 +24,7 @@ WHAT IT SIMULATES
 TIMING RULES (our agreed rules, they must match the lecture traces)
 - Each cycle: first the write-result stage (one result on the CDB; waiting stations and registers take it; the station is freed for the next cycle), then the execute stage, then the issue stage (one instruction per cycle, in order, into a free station of the right type).
 - An instruction may start executing the cycle after it issued and the cycle after its last operand arrived, then runs for its latency, then writes the next cycle. Example from the lecture: SUB.D issued at 4, operand written at 5, executes 6–7 (latency 2), writes at 8.
-- Loads and stores: compute the address (offset + base register); calculations START in program order but may overlap, and take the instruction's latency. Then check for address clashes; then access the cache (hit latency, or hit latency + miss penalty on a miss), one access at a time, oldest first. A 0-cycle access (hit latency 0) happens at the end of the address calculation and does not occupy the cache. Loads then write on the CDB. Stores need their value first, write memory at the end of the access and don't use the CDB.
+- Loads and stores: issue only when a buffer is free, the base register is ready and no earlier unfinished load/store overlaps its bytes (address clash); otherwise issue stalls (FIFO), as in L13 and Quiz 3. The address (offset + base) is computed at issue. Then execute for the instruction's latency, then access the cache (hit latency, or hit latency + miss penalty on a miss) with hit-under-miss: at most one miss and one hit at a time, oldest first. A 0-cycle access (hit latency 0) happens in the last latency cycle. Loads then write on the CDB. Stores need their value first, write memory the cycle after the access and don't use the CDB.
 - Address clash: a load waits for any earlier unfinished store whose bytes overlap; a store waits for any earlier unfinished load or store whose bytes overlap.
 
 CACHE
@@ -102,7 +102,7 @@ MY MODULE: memory (byte memory, cache, load and store buffers).
 What it must do:
 - A byte-addressed memory that can read and write 4-byte ints, 4-byte floats, 8-byte longs and 8-byte doubles, with an error on unaligned addresses.
 - A fully associative cache: decide hit or miss, bring blocks in, evict the least recently used block, count hits and misses, write-through and write-allocate.
-- Load and store buffers: take the base register (value or tag), start address calculations in program order (they may overlap), check for clashes using overlapping byte ranges, allow only one cache access at a time (oldest first), and time each access as hit latency, plus the miss penalty on a miss, after the address calculation. A 0-cycle access happens at the end of the address calculation and does not occupy the cache.
+- Load and store buffers: a load/store issues only when a buffer is free, its base register is ready and no earlier unfinished load/store overlaps its bytes (otherwise issue stalls); compute the address at issue; execute for the op's latency; then access the cache with hit-under-miss (one miss and one hit at a time, oldest first), taking hit latency, plus the miss penalty on a miss. A 0-cycle access happens in the last latency cycle.
 - Loads finish by putting their value on the CDB; stores finish by writing memory, with no CDB.
 - Support blocking and flushing for branches.
 
@@ -111,7 +111,7 @@ Help me:
 2. Walk through LRU on a small example and how I can track it.
 3. Explain the three memory hazards (store then load, load then store, store then store) and why overlapping bytes matter (L.D at 96 vs SW at 100).
 4. Help me plan the stages a load or store goes through and what makes it wait at each one.
-5. Give me test cases to check myself: addresses 0, 8, 16, 0 with block 16 should be miss, hit, miss, hit; an eviction with 2 lines; the overlap cases; two independent L.Ds whose address calculations overlap (2–3 and 3–4).
+5. Give me test cases to check myself: addresses 0, 8, 16, 0 with block 16 should be miss, hit, miss, hit; an eviction with 2 lines; the overlap cases; two independent L.Ds whose executions overlap (2–3 and 3–4); Quiz 3 V2, where the S.D that clashes with the L.D issues at 11.
 6. Review my code when I paste it.
 ```
 

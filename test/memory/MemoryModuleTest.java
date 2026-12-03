@@ -23,8 +23,8 @@ import model.TimingRow;
  *       java -cp out memory.MemoryModuleTest
  *
  * The timing tests use a tiny fake core (Driver) that follows the cycle order of plan
- * section 1.4: write result, then execute, then issue. Every expected number below was
- * worked out by hand from those rules.
+ * section 1.4: write result, then execute, then issue (stalling while canIssue gives a
+ * reason). Every expected number below was worked out by hand from those rules.
  */
 public class MemoryModuleTest {
 
@@ -43,17 +43,20 @@ public class MemoryModuleTest {
         run("overlap: byte ranges", MemoryModuleTest::overlapRanges);
         run("timing: lecture L.D pair (hit 0, penalty 0)", MemoryModuleTest::lectureLoads);
         run("timing: first load misses, next hits", MemoryModuleTest::missThenHit);
+        run("hit-under-miss: a hit passes a miss, a 2nd miss waits", MemoryModuleTest::hitUnderMiss);
+        run("quiz 3 V2: S.D clashing with L.D issues at 11", MemoryModuleTest::quiz3v2);
         run("clash: store -> load same address (RAW)", MemoryModuleTest::storeThenLoad);
         run("clash: load -> store same address (WAR)", MemoryModuleTest::loadThenStore);
         run("clash: store -> store same address (WAW)", MemoryModuleTest::storeThenStore);
-        run("clash: L.D 96 waits for SW 100 (overlap)", MemoryModuleTest::overlapWaits);
-        run("clash: L.D 88 does not wait for SW 100", MemoryModuleTest::noOverlapNoWait);
-        run("base register arrives on CDB", MemoryModuleTest::baseFromCdb);
-        run("address calc starts in program order", MemoryModuleTest::addressInOrder);
+        run("clash: stalls everything behind it (FIFO)", MemoryModuleTest::clashStallsQueue);
+        run("clash: L.D 96 stalls behind SW 100 (overlap)", MemoryModuleTest::overlapWaits);
+        run("clash: L.D 88 does not stall behind SW 100", MemoryModuleTest::noOverlapNoWait);
+        run("issue: waits until the base register is ready", MemoryModuleTest::baseNotReady);
+        run("issue: no free buffer", MemoryModuleTest::noFreeBuffer);
         run("structural: buffer reusable the cycle after it frees", MemoryModuleTest::bufferReuse);
         run("branch: blocked buffer waits, unblock acts next cycle", MemoryModuleTest::blockedThenUnblocked);
         run("branch: flush frees blocked buffers", MemoryModuleTest::flush);
-        run("error: unaligned address during execution", MemoryModuleTest::unalignedAtRuntime);
+        run("error: unaligned address at issue", MemoryModuleTest::unalignedAtIssue);
         run("snapshot copies are independent", MemoryModuleTest::copiesIndependent);
 
         System.out.println();
@@ -181,14 +184,48 @@ public class MemoryModuleTest {
         TimingRow a = d.add(load(OpType.L_D, "F0", 0, "R0"));
         TimingRow b = d.add(load(OpType.L_D, "F2", 8, "R0"));
         d.run(40);
-        // a: address 2-3, miss 4..14 (1 + 10 cycles), CDB 15
+        // a: latency 2-3, miss 4..14 (1 + 10 cycles), CDB 15
         checkRow("L.D 0", a, 1, 2, 14, 15);
-        // b: address 3-4, cache busy until 14, hit at 15, CDB 16
+        // b: latency 3-4; block 0 is still being brought in until 14, so hit at 15, CDB 16
         checkRow("L.D 8", b, 2, 3, 15, 16);
         check("F0", 1.5, d.regs.get("F0").value);
         check("F2", 2.5, d.regs.get("F2").value);
         check("misses", 1, d.cache.misses());
         check("hits", 1, d.cache.hits());
+    }
+
+    /** L.D 0 misses; L.D 32 (another miss) waits for it; L.D 8 hits while L.D 32 is missing. */
+    static void hitUnderMiss() {
+        Driver d = new Driver(Config.defaults());
+        TimingRow a = d.add(load(OpType.L_D, "F0", 0, "R0"));
+        TimingRow b = d.add(load(OpType.L_D, "F2", 32, "R0"));
+        TimingRow c = d.add(load(OpType.L_D, "F4", 8, "R0"));
+        d.run(40);
+        checkRow("L.D 0 (miss)", a, 1, 2, 14, 15);
+        // second miss waits until the first finishes (14), then misses 15..25
+        checkRow("L.D 32 (miss after miss)", b, 2, 3, 25, 26);
+        // block 0 arrives at 14; hit at 15 while L.D 32's miss is running
+        checkRow("L.D 8 (hit under miss)", c, 3, 4, 15, 16);
+    }
+
+    /**
+     * Quiz 3 V2 (loads/stores 2 cycles, first load misses and needs 8): L.D F3,0(R5) is
+     * 1 | 2..9 | 10; S.D F5,8(R5) hits the same address (R5 was decreased by 8), so it can
+     * issue only at 11, the cycle after the load wrote back: 11 | 12..13 | 14.
+     * Settings: latency 2, hit 0, penalty 6.
+     */
+    static void quiz3v2() {
+        Config cfg = Config.defaults();
+        cfg.hitLatency = 0;
+        cfg.missPenalty = 6;
+        Driver d = new Driver(cfg);
+        d.regs.get("F5").qi = "A2";
+        d.cdbAt(9, "A2", 3.0);                    // SUB.D writes F5 at 9
+        TimingRow l = d.add(load(OpType.L_D, "F3", 0, "R5"));
+        TimingRow s = d.add(store(OpType.S_D, "F5", 0, "R5"));
+        d.run(30);
+        checkRow("L.D F3, 0(R5)", l, 1, 2, 9, 10);
+        checkRow("S.D F5, 8(R5)", s, 11, 12, 13, 14);
     }
 
     static void storeThenLoad() {
@@ -199,10 +236,10 @@ public class MemoryModuleTest {
         TimingRow s = d.add(store(OpType.S_D, "F2", 0, "R0"));
         TimingRow l = d.add(load(OpType.L_D, "F4", 0, "R0"));
         d.run(40);
-        // store: address 2-3, miss 4..14, writes memory 15
+        // store: latency 2-3, miss 4..14, writes memory 15
         checkRow("S.D", s, 1, 2, 14, 15);
-        // load: address 3-4, clash until store frees at 15, hit 15..15, CDB 16
-        checkRow("L.D", l, 2, 3, 15, 16);
+        // load clashes, issues the cycle after the store wrote: 16, latency 17-18, hit 19, CDB 20
+        checkRow("L.D", l, 16, 17, 19, 20);
         check("load sees stored value", 7.5, d.regs.get("F4").value);
     }
 
@@ -214,28 +251,37 @@ public class MemoryModuleTest {
         TimingRow l = d.add(load(OpType.L_D, "F4", 0, "R0"));
         TimingRow s = d.add(store(OpType.S_D, "F2", 0, "R0"));
         d.run(40);
-        // load: miss 4..14, CDB 15 (frees its buffer)
         checkRow("L.D", l, 1, 2, 14, 15);
-        // store waits until the load wrote back, accesses 15 (hit), writes memory 16
-        checkRow("S.D", s, 2, 3, 15, 16);
+        // store issues the cycle after the load wrote back
+        checkRow("S.D", s, 16, 17, 19, 20);
         check("load got the OLD value", 1.0, d.regs.get("F4").value);
         check("memory has new value", 7.5, d.memory.readDouble(0));
     }
 
     static void storeThenStore() {
-        Config cfg = Config.defaults();
-        Driver d = new Driver(cfg);
+        Driver d = new Driver(Config.defaults());
         d.regs.get("F2").value = 1.0;
         d.regs.get("F4").value = 2.0;
         TimingRow s1 = d.add(store(OpType.S_D, "F2", 0, "R0"));
         TimingRow s2 = d.add(store(OpType.S_D, "F4", 0, "R0"));
         d.run(40);
         checkRow("S.D 1", s1, 1, 2, 14, 15);
-        checkRow("S.D 2", s2, 2, 3, 15, 16);
+        checkRow("S.D 2", s2, 16, 17, 19, 20);
         check("last store wins", 2.0, d.memory.readDouble(0));
     }
 
-    /** SW at 100 waits for its value (I1 arrives on the CDB at 8); L.D at 96 must wait for it. */
+    /** An independent load behind a clashing store cannot issue either. */
+    static void clashStallsQueue() {
+        Driver d = new Driver(Config.defaults());
+        d.add(load(OpType.L_D, "F4", 0, "R0"));
+        TimingRow s = d.add(store(OpType.S_D, "F2", 0, "R0"));
+        TimingRow other = d.add(load(OpType.L_D, "F6", 64, "R0"));
+        d.run(60);
+        check("S.D issue", 16, s.issue);
+        check("independent L.D issues only after it", 17, other.issue);
+    }
+
+    /** SW at 100 waits for its value (I1 on the CDB at 8); L.D at 96 overlaps, so it cannot issue. */
     static void overlapWaits() {
         Config cfg = Config.defaults();
         cfg.missPenalty = 0;   // hit 1, penalty 0 keeps the numbers small
@@ -245,14 +291,14 @@ public class MemoryModuleTest {
         TimingRow s = d.add(store(OpType.SW, "R5", 100, "R0"));
         TimingRow l = d.add(load(OpType.L_D, "F4", 96, "R0"));
         d.run(30);
-        // store: address 2-3, value at 8, access 9, writes memory 10
+        // store: issues with its value pending, latency 2-3, value at 8, access 9, writes 10
         checkRow("SW 100", s, 1, 2, 9, 10);
-        // load: address 3-4, clash until 10, access 10, CDB 11
-        checkRow("L.D 96", l, 2, 3, 10, 11);
+        // load: bytes 96..103 overlap 100..103, issues at 11, latency 12-13, hit 14, CDB 15
+        checkRow("L.D 96", l, 11, 12, 14, 15);
         check("SW wrote 42", 42, d.memory.readInt(100));
     }
 
-    /** Same as above but L.D at 88 (bytes 88..95) does not touch 100..103: no wait. */
+    /** Same as above but L.D at 88 (bytes 88..95) does not touch 100..103: no stall. */
     static void noOverlapNoWait() {
         Config cfg = Config.defaults();
         cfg.missPenalty = 0;
@@ -266,30 +312,28 @@ public class MemoryModuleTest {
         checkRow("SW 100", s, 1, 2, 9, 10);
     }
 
-    static void baseFromCdb() {
+    static void baseNotReady() {
         Config cfg = Config.defaults();
         cfg.missPenalty = 0;
         Driver d = new Driver(cfg);
         d.regs.get("R1").qi = "I1";
         d.cdbAt(4, "I1", 16);
         TimingRow l = d.add(load(OpType.L_D, "F0", 0, "R1"));
+        String why = d.lsu.canIssue(d.program.get(0), d.regs, 1);
+        check("reason", true, why != null && why.startsWith("base R1 not ready"));
         d.run(20);
-        // base arrives 4 -> address 5-6 -> access 7 -> CDB 8
-        checkRow("L.D 0(R1)", l, 1, 5, 7, 8);
+        // R1 arrives at 4 (write step comes before issue), latency 5-6, access 7, CDB 8
+        checkRow("L.D 0(R1)", l, 4, 5, 7, 8);
     }
 
-    static void addressInOrder() {
+    static void noFreeBuffer() {
         Config cfg = Config.defaults();
-        cfg.missPenalty = 0;
+        cfg.stationSize.put(StationType.LOAD, 1);
         Driver d = new Driver(cfg);
-        d.regs.get("R1").qi = "I1";
-        d.cdbAt(4, "I1", 16);
-        TimingRow a = d.add(load(OpType.L_D, "F0", 0, "R1"));
-        TimingRow b = d.add(load(OpType.L_D, "F2", 8, "R0"));   // ready, but must not overtake
-        d.run(20);
-        checkRow("L.D 0(R1)", a, 1, 5, 7, 8);
-        // b may start its address in the same cycle a starts (5-6); cache busy at 7, so 8; CDB 9
-        checkRow("L.D 8(R0)", b, 2, 5, 8, 9);
+        d.add(load(OpType.L_D, "F0", 0, "R0"));
+        d.add(load(OpType.L_D, "F2", 8, "R0"));
+        d.stepTo(1);
+        check("reason", "no free load buffer", d.lsu.canIssue(d.program.get(1), d.regs, 2));
     }
 
     static void bufferReuse() {
@@ -316,7 +360,7 @@ public class MemoryModuleTest {
         check("nothing started while blocked", 0, l.execStart);
         d.lsu.unblockAll();        // branch resolved in cycle 6 (right guess), after executeCycle(6)
         d.run(20);
-        // acts from 7: address 7-8, access 9, CDB 10
+        // acts from 7: latency 7-8, access 9, CDB 10
         checkRow("unblocked L.D", l, 1, 7, 9, 10);
     }
 
@@ -335,10 +379,12 @@ public class MemoryModuleTest {
         check("buffer free next cycle", true, d.lsu.hasFree(OpType.L_D, 4));
         check("nothing executed", 0, l.execStart);
         check("memory module idle", false, d.lsu.anyBusy());
-        // Restoring F0.Qi is the branch module's job (saved Qi copy), not memory's.
+        Instruction st = new Instruction(1, OpType.S_D, null, "R0", "F2", 0, null, -1, "S.D F2, 0(R0)");
+        check("flushed load no longer clashes", null, d.lsu.canIssue(st, d.regs, 4));
+        // Restoring F0's Qi and value is the branch module's job, not memory's.
     }
 
-    static void unalignedAtRuntime() {
+    static void unalignedAtIssue() {
         Driver d = new Driver(Config.defaults());
         d.add(load(OpType.L_D, "F0", 4, "R0"));
         expectThrows("L.D at 4", () -> d.run(10));
@@ -431,7 +477,7 @@ public class MemoryModuleTest {
             // 2. execute
             lsu.executeCycle(cycle);
             // 3. issue
-            if (pc < program.size() && lsu.hasFree(program.get(pc).op, cycle)) {
+            if (pc < program.size() && lsu.canIssue(program.get(pc), regs, cycle) == null) {
                 lsu.issue(program.get(pc), regs, rows.get(pc), blocked, cycle);
                 pc++;
             }
