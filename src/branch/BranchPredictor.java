@@ -1,18 +1,47 @@
 package branch;
 
-/** 8 two-bit counters, all starting at 10 (weakly taken). Owner: Person 4. */
 public class BranchPredictor {
-    /** True = predict taken. */
+    private static final int tableSize = 8;
+    private static final int initialState= 2;
+
+    private final int[] counters = new int[tableSize];
+
+    public BranchPredictor() {
+        for (int i = 0; i < tableSize; i++) {
+            counters[i] = initialState;
+        }
+    }
+
+    private int getIndex(int branchAddress) {
+    return (branchAddress / 4) % tableSize;
+    }
+
     public boolean predict(int branchAddress) {
-        throw new UnsupportedOperationException("TODO Person 4");
+        int index = getIndex(branchAddress);
+        int counter = counters[index];
+
+        if (counter >= 2) {
+            return true;
+        } else {
+            return false;
+        }
     }
 
     public void update(int branchAddress, boolean taken) {
-        throw new UnsupportedOperationException("TODO Person 4");
+        int index = getIndex(branchAddress);
+
+        if (taken) {
+            if (counters[index] < 3) {
+                counters[index]++;
+            }
+        } else {
+            if (counters[index] > 0) {
+                counters[index]--;
+            }
+        }
     }
 
-    /** Copy of the counters (0..3), for the GUI. */
     public int[] table() {
-        throw new UnsupportedOperationException("TODO Person 4");
+        return counters.clone();
     }
 }

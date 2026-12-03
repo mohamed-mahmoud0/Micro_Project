@@ -1,46 +1,137 @@
 package branch;
 
+import java.util.HashSet;
 import java.util.Set;
 import model.Instruction;
+import model.OpType;
+import model.Register;
 import model.RegisterFile;
 import model.ReservationStation;
 
-/** Prediction, blocking, and saving/restoring the registers. Owner: Person 4.
- *  Signatures are a proposal: Persons 2 and 4 agree on them on Day 1. */
-public class BranchUnit {
-    /** Is a branch still waiting? */
+    public class BranchUnit {
+    private final BranchPredictor predictor = new BranchPredictor();
+
+    private boolean unresolved = false;
+
+    private Instruction currentBranch = null;
+    private ReservationStation branchStation = null;
+
+    private boolean predictedTaken = false;
+
+    private RegisterFile savedRegisters = null;
+    
     public boolean hasUnresolved() {
-        throw new UnsupportedOperationException("TODO Person 4");
+        return unresolved;
     }
 
-    /** Predicts, saves every Qi tag and value, and returns the next index to fetch. */
+   
     public int onIssue(Instruction branch, ReservationStation station, RegisterFile registers) {
-        throw new UnsupportedOperationException("TODO Person 4");
+        if (unresolved) {
+        throw new IllegalStateException("Another branch is already unresolved");
+         }
+
+        currentBranch = branch;
+        branchStation = station;
+        predictedTaken = predictor.predict(branch.address);
+        savedRegisters = registers.save();
+        unresolved = true;
+        
+        if (predictedTaken) {
+        return branch.targetIndex;
+        } else {
+        return branch.index + 1;
+        }
     }
 
-    /** True while a branch waits: new instructions are marked blocked. */
     public boolean issueIsBlocked() {
-        throw new UnsupportedOperationException("TODO Person 4");
+         return unresolved;
     }
 
-    /** Keeps the saved copy current: clears the matching tag and stores the value. */
     public void onCdb(String tag, double value) {
-        throw new UnsupportedOperationException("TODO Person 4");
+        if (!unresolved) {
+          return;
+        }
+     for (int i = 0; i < savedRegisters.integer.length; i++) {
+        Register register = savedRegisters.integer[i];
+
+        if (tag.equals(register.qi)) {
+            register.value = value;
+            register.qi = null;
+        }
     }
 
-    /** Tags the waiting branch needs (CDB priority). */
+    for (int i = 0; i < savedRegisters.fp.length; i++) {
+    Register register = savedRegisters.fp[i];
+
+        if (tag.equals(register.qi)) {
+            register.value = value;
+            register.qi = null;
+        }
+     }
+    }
+    
     public Set<String> neededTags() {
-        throw new UnsupportedOperationException("TODO Person 4");
+        Set<String> tags = new HashSet<>();
+        if (!unresolved) {
+          return tags;
+         }
+        
+        if (branchStation.qj != null) {
+            tags.add(branchStation.qj);
+        }
+        
+        if (branchStation.qk != null) {
+            tags.add(branchStation.qk);
+        }
+
+        return tags;
+
+
     }
 
-    /** Updates the counter. Returns -1 if the guess was right, otherwise the correct index.
-     *  TODO agree with Person 2: which of you calls registers.restore on a wrong guess? */
     public int resolve(ReservationStation station, RegisterFile registers) {
-        throw new UnsupportedOperationException("TODO Person 4");
+        if (!unresolved) {
+          throw new IllegalStateException("No unresolved branch");
+        }
+
+        if (station != branchStation) {
+          throw new IllegalStateException("Incorrect branch station");
+        }
+
+        if (station.qj != null || station.qk != null) {
+          throw new IllegalStateException("Branch operands are not ready");
+        }
+
+        boolean actualTaken;
+        if (currentBranch.op == OpType.BEQ) {
+            actualTaken = station.vj == station.vk;
+        } else if (currentBranch.op == OpType.BNE) {
+            actualTaken = station.vj != station.vk;
+        } else {
+            throw new IllegalStateException("Invalid branch operation");
+        }
+
+        predictor.update(currentBranch.address, actualTaken);
+        int nextIndex = -1;
+        if (predictedTaken != actualTaken) {
+           registers.restore(savedRegisters);
+           if (actualTaken) {
+             nextIndex = currentBranch.targetIndex;
+           } else {
+             nextIndex = currentBranch.index + 1;
+           }
+        }
+
+        unresolved = false;
+        currentBranch = null;
+        branchStation = null;
+        predictedTaken = false;
+        savedRegisters = null;
+
+        return nextIndex;
     }
 
-    /** Predictor counters for the GUI. */
     public int[] table() {
-        throw new UnsupportedOperationException("TODO Person 4");
+         return predictor.table();
     }
 }
