@@ -7,11 +7,11 @@ Java 17+, Swing, no external libraries. Read [docs/PROJECT_PLAN.md](docs/PROJECT
 | Person | Role | Folders |
 |---|---|---|
 | 1 | Input | `src/input`, `samples`, the defaults in `src/model/Config.java` |
-| 2 | Tomasulo core | `src/core`, `src/model` |
+| 2 | Tomasulo core, regular-pipeline switch | `src/core`, `src/model` |
 | 3 | Memory | `src/memory` |
 | 4 | Branches | `src/branch` |
 | 5 | GUI | `src/gui` |
-| 6 | Regular pipeline, tests, report | `src/pipeline`, `tests`, `report`, `TEAM.txt` |
+| 6 | Tests and report | `tests`, `report`, `TEAM.txt` |
 
 Test programs and report sections name their owner at the top of each file.
 

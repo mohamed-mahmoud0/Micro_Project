@@ -13,7 +13,7 @@ The full design is in [`PROJECT_PLAN.md`](PROJECT_PLAN.md). If the plan changes,
 ```text
 SHARED CONTEXT – Tomasulo simulator (CSEN 702, Java)
 
-We are 6 students building a Java 17 desktop simulator of the Tomasulo algorithm, GUI in Swing, no external libraries. The code is split into packages: model (shared classes), input, core, memory, branch, gui, pipeline, plus a tests folder. Each of us owns one package and writes it ourselves.
+We are 6 students building a Java 17 desktop simulator of the Tomasulo algorithm, GUI in Swing, no external libraries. The code is split into packages: model (shared classes), input, core, memory, branch, gui, plus a tests folder. Each of us owns one package and writes it ourselves.
 
 WHAT IT SIMULATES
 - It loads a .txt file of MIPS code: FP add, subtract, multiply, divide (.D and .S), ADDI and SUBI, loads (LW, LD, L.S, L.D), stores (SW, SD, S.S, S.D) and branches (BEQ, BNE), with labels such as "LOOP:".
@@ -35,6 +35,9 @@ BRANCHES (no speculation)
 - When a branch issues: predict, save a copy of every register's Qi tag AND value, and keep fetching from the predicted place. Instructions issued while the branch is unresolved are BLOCKED: they may issue and collect operands but may not start executing. Only one unresolved branch at a time.
 - While it waits, if an instruction from before the branch writes on the CDB, every register whose SAVED Qi matches that tag gets its saved Qi cleared and the broadcast value stored in the saved copy.
 - When the branch finishes: update the predictor. Right guess: unblock everything. Wrong guess: remove all blocked instructions, restore the saved Qi tags and values, and continue from the correct instruction.
+
+REGULAR PIPELINE (no out-of-order)
+- A switch in the same engine, not a second simulator. When it is on: an instruction may not start executing until every earlier instruction has started, and issue stops at a branch until it resolves (no prediction, so nothing is blocked or flushed). Everything else is reused.
 
 DESIGN
 - The engine has a step operation that advances one cycle and returns a snapshot (a full copy of every table) for the GUI. The GUI only displays snapshots; it never changes the engine.
@@ -79,14 +82,16 @@ What it must do:
 - Handle the branch result: unblock on a right guess; on a wrong guess remove every blocked instruction, mark it flushed, restore the saved Qi tags and values, and continue from the correct instruction.
 - Keep a timing table (issue, execute start and end, write) for every issued instruction, including loop iterations.
 - Produce a full snapshot each cycle for the GUI, and a console printout for debugging.
+- A regular-pipeline switch (the spec's "no out-of-order" mode) in the same engine: when on, an instruction may not start executing until every earlier instruction has started, and issue stops at a branch until it resolves (no prediction). Everything else is reused.
 
 Help me:
 1. Make sure I really understand renaming: why WAR and WAW disappear, and why a register only accepts a broadcast if its Qi still matches.
 2. Plan the shared classes with me so the team can start: what each station, buffer, register, setting and snapshot must hold.
 3. Plan the order of work inside one cycle and explain why that order produces the lecture timings.
 4. Agree with me on what I need from the memory and branch modules.
-5. Check my engine against the lecture example: with L.D 2, hit latency 0 and miss penalty 0, add/sub 2, multiply 10, divide 40 the table must be: issue 1–6; L.D 2–3 / 4, L.D 3–4 / 5, MUL.D 6–15 / 16, SUB.D 6–7 / 8, DIV.D 17–56 / 57, ADD.D 9–10 / 11.
-6. Review my code when I paste it.
+5. Explain how the in-order switch changes the timings, using a load that misses followed by an independent ADD.D.
+6. Check my engine against the lecture example: with L.D 2, hit latency 0 and miss penalty 0, add/sub 2, multiply 10, divide 40 the table must be: issue 1–6; L.D 2–3 / 4, L.D 3–4 / 5, MUL.D 6–15 / 16, SUB.D 6–7 / 8, DIV.D 17–56 / 57, ADD.D 9–10 / 11.
+7. Review my code when I paste it.
 ```
 
 ## Person 3 — Memory
@@ -151,21 +156,23 @@ Help me:
 5. Review my code when I paste it.
 ```
 
-## Person 6 — Regular pipeline, tests, report
+## Person 6 — Tests and report
 
 ```text
-MY MODULE: pipeline (the regular in-order mode), the test programs and the report.
+MY MODULE: the test programs, the test runner and the report. I also check the regular-pipeline switch that the core owner adds.
 
 What it must do:
-- Run the same program with no reordering: instructions issue and start executing in program order; an instruction waits until its source registers are written (RAW) and the previous writer of its destination has written (WAW); one write per cycle; at a branch, fetching stops until the branch resolves. Same latencies and cache rules as Tomasulo. (These rules are our proposal; the team confirms them with the TA.)
-- Produce the same kind of timing table so the GUI can show it.
-- 14 test programs, each with the expected issue / execute / write cycles worked out by hand, and a runner that compares the simulator's output with them.
-- The report and the final zip.
+- 14 tests as small .txt programs (lecture example, the spec loop, WAR/WAW code, two results finishing together, full stations, a cache miss then hits, the three memory hazards, overlapping addresses, LRU eviction, a branch waiting on a missing load, a forward branch, a bad input file, tests 1, 5 and 6 again in regular-pipeline mode, and a flush that must restore a register's value).
+- For each, the expected issue / execute / write cycles worked out by hand using our timing rules.
+- A runner that runs every test through the simulator without the GUI and reports PASS or FAIL with the differences.
+- The regular-pipeline mode is a switch in the engine: an instruction may not start executing until every earlier instruction has started, and issue stops at a branch until it resolves. I work out its expected tables too.
+- The report (collecting everyone's sections) and the final zip.
 
 Help me:
-1. Check that the in-order rules make sense and explain how they differ from Tomasulo, so I can compare them in the report.
-2. Work through, cycle by cycle, the expected table for the lecture example (L.D F6,32(R2) / L.D F2,44(R3) / MUL.D F0,F2,F4 / SUB.D F8,F6,F2 / DIV.D F10,F0,F6 / ADD.D F6,F8,F2) with L.D 2, add/sub 2, multiply 10, divide 40, hit latency 0 and miss penalty 0. Let me try each cycle first, then check me.
-3. Then do the same for the spec loop with 4 iterations and the default settings.
-4. Help me plan the report from the outline in our plan.
-5. Review my code and my hand-worked tables when I paste them.
+1. Work through, cycle by cycle, the expected table for the lecture example (L.D F6,32(R2) / L.D F2,44(R3) / MUL.D F0,F2,F4 / SUB.D F8,F6,F2 / DIV.D F10,F0,F6 / ADD.D F6,F8,F2) with L.D 2, add/sub 2, multiply 10, divide 40, hit latency 0 and miss penalty 0. Let me try each cycle first, then check me.
+2. Do the same for the spec loop with 4 iterations and the default settings.
+3. Then the same two programs in regular-pipeline mode, and explain where and why the timings differ from Tomasulo.
+4. Help me design each of the other test programs so it really triggers the case it is meant to test.
+5. Help me plan the report from the outline in our plan.
+6. Review my hand-worked tables and my test runner when I paste them.
 ```

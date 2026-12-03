@@ -9,7 +9,14 @@ import model.RegisterFile;
 import model.TimingRow;
 
 /** Load and store buffers. Owner: Person 3.
- *  Signatures are a proposal: Persons 2 and 3 agree on them on Day 1. */
+ *  Signatures are a proposal: Persons 2 and 3 agree on them on Day 1.
+ *
+ *  DISCUSS (in-order mode, see Open questions in docs/PROJECT_PLAN.md)
+ *  - Persons 2, 3, 6: when does a load or store count as started?
+ *    Suggestion: when its address calculation starts.
+ *  - Persons 2, 3: how do the buffers follow the in-order start rule? executeCycle has no way
+ *    to know whether earlier instructions in the other stations have started.
+ */
 public class LoadStoreUnit {
     public LoadStoreUnit(Config config, ByteMemory memory, Cache cache) {
         // TODO Person 3
