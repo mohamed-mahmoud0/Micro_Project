@@ -36,10 +36,12 @@ import model.TimingRow;
  *           their byte ranges overlap. "Unfinished" lasts up to and including the earlier
  *           access's write cycle, so the stalled instruction issues the cycle after
  *           (Quiz 3 V2: L.D writes at 10, the clashing S.D issues at 11).
- *   Execute Starts the cycle after issue (never while blocked by a branch) and takes the op's
- *           latency; then the cache access takes the hit latency, plus the miss penalty on a
- *           miss. Hit or miss is decided, and the cache updated, when the access starts. A
- *           0-cycle access (hit latency 0 on a hit) happens in the last latency cycle.
+ *   Execute Executing a load/store IS its cache access: hit latency on a hit, hit latency +
+ *           miss penalty on a miss (the load/store latency setting is not used). It starts
+ *           no earlier than the cycle after issue, never while blocked by a branch, and only
+ *           when a cache slot is free. Hit or miss is decided, and the cache updated, when
+ *           the access starts. (A 0-cycle access starts and ends in the same cycle; whether
+ *           hit latency 0 is allowed at all is still open.)
  *   Cache   Hit-under-miss: at most one miss and one hit in progress at a time; a hit may run
  *           while a miss is being served, a second miss waits. An access to the block that
  *           the current miss is still bringing in waits for that miss to finish. When several
@@ -49,8 +51,8 @@ import model.TimingRow;
  *           its buffer (no CDB).
  *
  *  DISCUSS (in-order mode, see Open questions in docs/PROJECT_PLAN.md)
- *  - Decided (Person 3): a load or store counts as started when its execution starts
- *    (the first cycle of its latency).
+ *  - Decided (Person 3): a load or store counts as started when its execution (its cache
+ *    access) starts.
  *  - Persons 2, 3: how do the buffers follow the in-order start rule? executeCycle has no way
  *    to know whether earlier instructions in the other stations have started.
  */
@@ -257,32 +259,15 @@ public class LoadStoreUnit {
 
     // ==== Execute step =================================================================
 
-    /** Latency countdown and cache access, for all buffers. */
+    /** Cache accesses (= execution) for all buffers. */
     public void executeCycle(int cycle) {
         currentCycle = cycle;
         List<LoadStoreBuffer> busy = new ArrayList<>();
         for (LoadStoreBuffer b : allBuffers()) if (b.busy) busy.add(b);
         busy.sort(Comparator.comparingLong(b -> b.seq));
 
-        for (LoadStoreBuffer b : busy) countLatency(b, cycle);
         for (LoadStoreBuffer b : busy) continueAccess(b, cycle);
         for (LoadStoreBuffer b : busy) tryStartAccess(b, cycle);   // oldest first
-    }
-
-    private void countLatency(LoadStoreBuffer b, int cycle) {
-        if (b.phase == Phase.WAITING && canAct(b, cycle) && b.issueCycle < cycle) {
-            b.phase = Phase.EXECUTE;
-            b.remaining = config.latency.get(b.op);
-            b.row.execStart = cycle;
-            b.waitReason = null;
-        }
-        if (b.phase == Phase.EXECUTE) {
-            b.remaining--;
-            if (b.remaining == 0) {
-                b.phase = Phase.WAIT_CACHE;
-                b.execDoneCycle = cycle;
-            }
-        }
     }
 
     private void continueAccess(LoadStoreBuffer b, int cycle) {
@@ -293,13 +278,14 @@ public class LoadStoreUnit {
     }
 
     private void tryStartAccess(LoadStoreBuffer b, int cycle) {
-        if (b.phase != Phase.WAIT_CACHE || !canAct(b, cycle)) return;
+        if (b.phase != Phase.WAITING || !canAct(b, cycle) || b.issueCycle >= cycle) return;
         String reason = accessBlocker(b, cycle);
         if (reason != null) {
             waitFor(b, reason);
             return;
         }
         b.waitReason = null;
+        b.row.execStart = cycle;
         b.hit = cache.access(b.address, cycle);
         int time = accessTime(b.hit);
         int lastCycle = cycle + Math.max(time, 1) - 1;
@@ -331,10 +317,6 @@ public class LoadStoreUnit {
             return "block " + block + " is still being brought in by a miss";
         }
         boolean hit = cache.contains(b.address);
-        int time = accessTime(hit);
-        if (time > 0 ? b.execDoneCycle >= cycle : b.execDoneCycle > cycle) {
-            return "latency just finished";
-        }
         if (hit && hitBusyUntil >= cycle) return "cache busy with another hit";
         if (!hit && missBusyUntil >= cycle) return "cache busy with another miss";
         return null;

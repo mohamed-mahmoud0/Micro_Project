@@ -26,6 +26,7 @@ CSEN 702 Microprocessors · Winter 2026 · Groups of 6
 | Dec 3 | Added open questions for the TA and a proposed workload rebalance. | [Open questions](#open-questions) |
 | Dec 3 | **Address clashes stall issue, as in L13 slides 32–34 and Quiz 3.** A load/store issues only when a buffer is free, its base register is ready (load buffers have no Qj in the lecture) and no earlier unfinished load/store overlaps its bytes; otherwise issue stops (FIFO). The address is computed at issue. The clashing instruction issues the cycle after the earlier access writes back (Quiz 3 V2: `L.D` writes 10, `S.D` issues 11). The core calls `canIssue` before issuing a load/store. Replaces "address calculations start in program order". | 1.3, 1.4, 1.5, Person 2, Person 3 |
 | Dec 3 | **Hit-under-miss** (Quiz 3): at most one miss and one hit in progress; a hit may run during a miss, a second miss waits. Replaces "only one cache access at a time". | 1.3, Person 3 |
+| Dec 3 | **Load/store execute time = cache time only** (Person 3): hit latency on a hit, hit latency + miss penalty on a miss. The load/store latency setting is no longer used. Quiz 3 V2 is reproduced with hit 2, penalty 6. Side effect: L11–12 Example 1 (hit 2, penalty 0) gives the 2nd `L.D` 4…5 / 6, because the cache starts empty and two misses cannot overlap (asking the TA). | 1.4, Person 2 (Done when), Person 3, Open questions |
 | Dec 3 | **Regular pipeline moved from Person 6 to Person 2.** It is now a switch in the same engine, not a second simulator; the `pipeline` package is gone. Person 6 keeps tests and the report, works out the expected in-order tables, and helps whoever is behind from Dec 6. Test 13 moves to Person 2. | 1.3, 1.5, Person 2, Person 5, Person 6, Part 3 |
 
 ---
@@ -158,11 +159,10 @@ These rules reproduce the lecture traces (L11–12 Example 1, L13 loop). The cod
 ### Loads and stores
 
 1. **Issue** only when a buffer is free, the base register is ready and there is no clash (1.3); the address is computed at issue. *(revised Dec 3)*
-2. **Execute** from the cycle after issue, taking the user's latency for that load/store type. A load/store counts as *started* (for the regular-pipeline switch) at the first cycle of this latency.
-3. **Cache access**, when a cache slot is free (hit-under-miss, 1.3): hit latency on a hit, hit latency + miss penalty on a miss. Hit or miss is decided, and the cache updated, when the access starts. **If the access takes 0 cycles** (hit latency 0 on a hit), it happens in the last latency cycle and does not occupy the cache. *(added Dec 3)*
+2. **Execute = the cache access**, from the cycle after issue, when a cache slot is free (hit-under-miss, 1.3): hit latency on a hit, hit latency + miss penalty on a miss. The load/store latency setting is not used. Hit or miss is decided, and the cache updated, when the access starts. A load/store counts as *started* (for the regular-pipeline switch) when this access starts. *(revised Dec 3)*
 4. A **load** then writes on the CDB like any result. A **store** writes memory at the end of its access, does not use the CDB, and records that cycle as its write cycle. A store needs its value (`V`) before step 3.
 
-Total load/store time = own latency + hit latency (+ miss penalty). Example: `L.D` = 2, hit = 1, penalty = 10 gives 3 cycles on a hit, 13 on a miss. The lecture examples each used only one of these numbers; we use all of them so every user input has an effect. *(Confirm with the TA — see [Open questions](#open-questions).)*
+Total load/store time = hit latency (+ miss penalty). Example: hit = 1, penalty = 10 gives 1 cycle on a hit, 11 on a miss. Lecture settings: L13 = hit 1, penalty 7 (miss 8, then 1); Quiz 3 = hit 2, penalty 6 (2 cycles, first miss 8); L11–12 Example 1 = hit 2, penalty 0. *(revised Dec 3; hit latency 0 still open, see [Open questions](#open-questions).)*
 
 ### Branches
 
@@ -300,7 +300,7 @@ If the core slips past Dec 6, Person 1 (lightest load after Dec 4) helps Person 
 - [ ] Regular pipeline as a **switch in the same engine** (the spec's "no out-of-order" mode), reusing everything else. When it is on, two extra rules apply: an instruction may not start executing until every earlier instruction has started, and at a branch issue stops until the branch resolves (no prediction, so nothing is ever blocked or flushed). Stations, registers, cache and the GUI tables stay the same. Person 6 works out the expected in-order tables to check it.
 - [ ] Report section: the cycle order, the CDB rule, how renaming removes WAR and WAW, and the regular-pipeline switch.
 
-**Done when:** L11–12 Example 1 with the lecture latencies (and hit latency and miss penalty 0) gives exactly the lecture's table: issue 1–6; `L.D` 2…3 / 4, `L.D` 3…4 / 5, `MUL.D` 6…15 / 16, `SUB.D` 6…7 / 8, `DIV.D` 17…56 / 57, `ADD.D` 9…10 / 11.
+**Done when:** L11–12 Example 1 with the lecture latencies (hit latency 2, miss penalty 0) gives the lecture's table: issue 1–6; `L.D` 2…3 / 4, `L.D` 3…4 / 5, `MUL.D` 6…15 / 16, `SUB.D` 6…7 / 8, `DIV.D` 17…56 / 57, `ADD.D` 9…10 / 11. *Pending the TA (Open question 1):* with our cache both `L.D`s are cold misses and two misses cannot overlap, so our rules give `L.D` 2…3 / 4, `L.D` 4…5 / 6, `MUL.D` 7…16 / 17, `SUB.D` 7…8 / 9, `DIV.D` 18…57 / 58, `ADD.D` 10…11 / 12.
 
 ## Person 3 — Memory (loads, stores, cache)
 
@@ -312,13 +312,13 @@ If the core slips past Dec 6, Person 1 (lightest load after Dec 4) helps Person 
 - [ ] Load buffers L1… and store buffers S1… in the configured numbers.
 - [ ] `canIssue`: a free buffer, the base register ready, and no clash (section 1.3, overlapping byte ranges, against earlier unfinished accesses up to their write cycle). *(revised Dec 3)*
 - [ ] Issue: compute the address (offset + base); stores also take the value register's value or tag; loads set the destination's `Qi`.
-- [ ] Execute: the op's latency from the cycle after issue, then the cache access. *(revised Dec 3)*
-- [ ] Hit-under-miss: at most one miss and one hit in progress; if several are ready, the oldest goes first. Access time = hit latency, plus the miss penalty on a miss. A 0-cycle access happens in the last latency cycle and does not occupy the cache. *(revised Dec 3)*
+- [ ] Execute = the cache access, from the cycle after issue: hit latency, plus the miss penalty on a miss. *(revised Dec 3)*
+- [ ] Hit-under-miss: at most one miss and one hit in progress; if several are ready, the oldest goes first. *(revised Dec 3)*
 - [ ] Loads: after the access, read the value and wait for the CDB. Stores: need their value before accessing; at the end of the access, write memory, record the write cycle, free the buffer.
 - [ ] Alignment check: the address must be a multiple of the access size, otherwise an error event.
 - [ ] Report section: how an address splits into block number and offset (with an example using your block size), LRU, write policy, the clash rule.
 
-**Done when:** standalone checks pass (hit/miss sequences, LRU eviction, overlap detection), the two lecture L.Ds overlap (2–3 and 3–4), and the L13 loop shows a first-load miss followed by hits.
+**Done when:** standalone checks pass (hit/miss sequences, LRU eviction, overlap detection), Quiz 3 V2 is reproduced (`L.D` 1 / 2…9 / 10, clashing `S.D` 11 / 12…13 / 14), and the L13 loop shows a first-load miss followed by hits.
 
 ## Person 4 — Branches
 
@@ -369,11 +369,11 @@ If the core slips past Dec 6, Person 1 (lightest load after Dec 4) helps Person 
 
 Settle these this week; until then, build to the rules above.
 
-1. **Load/store timing (ask the TA).** We use own latency + hit latency (+ miss penalty). If the TA expects only one of these, every load in every test changes.
+1. **Load/store timing (ask the TA).** Decided Dec 3: execute = cache time only (hit, + penalty on a miss), as in L13 and Quiz 3. Ask: (a) is it fine that the load/store latency input has no effect? (b) Example 1 has no cache: with ours the 2nd `L.D` runs 4…5 / 6 instead of 3…4 / 5, because two cold misses cannot overlap. Acceptable? (c) Is hit latency 0 allowed (a 0-cycle load)?
 2. **Meaning of "regular pipeline" (ask the TA).** Our proposal is the in-order switch in 1.3. The TA may mean the classic 5-stage IF/ID/EX/MEM/WB pipeline instead.
 3. **Start order in regular-pipeline mode (Persons 2, 3 and 6).** Person 6 needs both answers before working out the Test 13 tables.
    - May two instructions start in the same cycle, or must the earlier one have started in an earlier cycle? In the lecture example, `MUL.D` and `SUB.D` both get their operand at 5: `SUB.D` starts at 6 if allowed, at 7 if not.
-   - When does a load or store count as started? **Decided (Person 3):** at the first cycle of its execute latency (the address itself is computed at issue).
+   - When does a load or store count as started? **Decided (Person 3):** when its cache access starts (the address itself is computed at issue).
 4. **How the in-order switch reaches the other modules.** Persons 2 and 3: how load/store buffers follow the start rule. Persons 2 and 4: how a branch resolves with no prediction.
 
 Items 3 and 4 are also marked `DISCUSS` in the code and test files. Delete the comment once the team decides.

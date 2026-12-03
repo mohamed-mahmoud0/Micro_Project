@@ -41,7 +41,7 @@ public class MemoryModuleTest {
         run("cache: write-through + write-allocate", MemoryModuleTest::writePolicy);
         run("cache: bad sizes rejected", MemoryModuleTest::badCacheSizes);
         run("overlap: byte ranges", MemoryModuleTest::overlapRanges);
-        run("timing: lecture L.D pair (hit 0, penalty 0)", MemoryModuleTest::lectureLoads);
+        run("timing: lecture L.D pair (hit 2, penalty 0) - ASK TA", MemoryModuleTest::lectureLoads);
         run("timing: first load misses, next hits", MemoryModuleTest::missThenHit);
         run("hit-under-miss: a hit passes a miss, a 2nd miss waits", MemoryModuleTest::hitUnderMiss);
         run("quiz 3 V2: S.D clashing with L.D issues at 11", MemoryModuleTest::quiz3v2);
@@ -159,10 +159,15 @@ public class MemoryModuleTest {
 
     // ==== Timing through the LoadStoreUnit =============================================
 
-    /** Lecture L11-12 Example 1 loads: L.D 2..3 / 4 and L.D 3..4 / 5. */
+    /**
+     * Lecture L11-12 Example 1 loads ("LD needs 2 cycles", no cache): hit 2, penalty 0.
+     * The lecture has L.D 2..3 / 4 and L.D 3..4 / 5. With our cache both are cold misses, and
+     * a second miss waits for the first (hit-under-miss), so the 2nd L.D runs 4..5 / 6.
+     * OPEN: asking the TA whether that is acceptable.
+     */
     static void lectureLoads() {
         Config cfg = Config.defaults();
-        cfg.hitLatency = 0;
+        cfg.hitLatency = 2;
         cfg.missPenalty = 0;
         Driver d = new Driver(cfg);
         d.regs.get("R2").value = 0;
@@ -171,11 +176,11 @@ public class MemoryModuleTest {
         TimingRow b = d.add(load(OpType.L_D, "F2", 44, "R3"));
         d.run(20);
         checkRow("L.D F6", a, 1, 2, 3, 4);
-        checkRow("L.D F2", b, 2, 3, 4, 5);
+        checkRow("L.D F2", b, 2, 4, 5, 6);
         check("F6 ready", null, d.regs.get("F6").qi);
     }
 
-    /** Default settings (L.D 2, hit 1, penalty 10): first access misses, same block then hits. */
+    /** Default settings (hit 1, penalty 10): first access misses, same block then hits. */
     static void missThenHit() {
         Config cfg = Config.defaults();
         cfg.startMemory.put(0, 1.5);
@@ -184,10 +189,10 @@ public class MemoryModuleTest {
         TimingRow a = d.add(load(OpType.L_D, "F0", 0, "R0"));
         TimingRow b = d.add(load(OpType.L_D, "F2", 8, "R0"));
         d.run(40);
-        // a: latency 2-3, miss 4..14 (1 + 10 cycles), CDB 15
-        checkRow("L.D 0", a, 1, 2, 14, 15);
-        // b: latency 3-4; block 0 is still being brought in until 14, so hit at 15, CDB 16
-        checkRow("L.D 8", b, 2, 3, 15, 16);
+        // a: miss 2..12 (1 + 10 cycles), CDB 13
+        checkRow("L.D 0", a, 1, 2, 12, 13);
+        // b: block 0 is still being brought in until 12, so hit at 13, CDB 14
+        checkRow("L.D 8", b, 2, 13, 13, 14);
         check("F0", 1.5, d.regs.get("F0").value);
         check("F2", 2.5, d.regs.get("F2").value);
         check("misses", 1, d.cache.misses());
@@ -201,22 +206,22 @@ public class MemoryModuleTest {
         TimingRow b = d.add(load(OpType.L_D, "F2", 32, "R0"));
         TimingRow c = d.add(load(OpType.L_D, "F4", 8, "R0"));
         d.run(40);
-        checkRow("L.D 0 (miss)", a, 1, 2, 14, 15);
-        // second miss waits until the first finishes (14), then misses 15..25
-        checkRow("L.D 32 (miss after miss)", b, 2, 3, 25, 26);
-        // block 0 arrives at 14; hit at 15 while L.D 32's miss is running
-        checkRow("L.D 8 (hit under miss)", c, 3, 4, 15, 16);
+        checkRow("L.D 0 (miss)", a, 1, 2, 12, 13);
+        // second miss waits until the first finishes (12), then misses 13..23
+        checkRow("L.D 32 (miss after miss)", b, 2, 13, 23, 24);
+        // block 0 arrives at 12; hit at 13 while L.D 32's miss is running
+        checkRow("L.D 8 (hit under miss)", c, 3, 13, 13, 14);
     }
 
     /**
      * Quiz 3 V2 (loads/stores 2 cycles, first load misses and needs 8): L.D F3,0(R5) is
      * 1 | 2..9 | 10; S.D F5,8(R5) hits the same address (R5 was decreased by 8), so it can
      * issue only at 11, the cycle after the load wrote back: 11 | 12..13 | 14.
-     * Settings: latency 2, hit 0, penalty 6.
+     * Settings: hit 2, penalty 6.
      */
     static void quiz3v2() {
         Config cfg = Config.defaults();
-        cfg.hitLatency = 0;
+        cfg.hitLatency = 2;
         cfg.missPenalty = 6;
         Driver d = new Driver(cfg);
         d.regs.get("F5").qi = "A2";
@@ -236,10 +241,10 @@ public class MemoryModuleTest {
         TimingRow s = d.add(store(OpType.S_D, "F2", 0, "R0"));
         TimingRow l = d.add(load(OpType.L_D, "F4", 0, "R0"));
         d.run(40);
-        // store: latency 2-3, miss 4..14, writes memory 15
-        checkRow("S.D", s, 1, 2, 14, 15);
-        // load clashes, issues the cycle after the store wrote: 16, latency 17-18, hit 19, CDB 20
-        checkRow("L.D", l, 16, 17, 19, 20);
+        // store: miss 2..12, writes memory 13
+        checkRow("S.D", s, 1, 2, 12, 13);
+        // load clashes, issues the cycle after the store wrote: 14, hit 15, CDB 16
+        checkRow("L.D", l, 14, 15, 15, 16);
         check("load sees stored value", 7.5, d.regs.get("F4").value);
     }
 
@@ -251,9 +256,9 @@ public class MemoryModuleTest {
         TimingRow l = d.add(load(OpType.L_D, "F4", 0, "R0"));
         TimingRow s = d.add(store(OpType.S_D, "F2", 0, "R0"));
         d.run(40);
-        checkRow("L.D", l, 1, 2, 14, 15);
+        checkRow("L.D", l, 1, 2, 12, 13);
         // store issues the cycle after the load wrote back
-        checkRow("S.D", s, 16, 17, 19, 20);
+        checkRow("S.D", s, 14, 15, 15, 16);
         check("load got the OLD value", 1.0, d.regs.get("F4").value);
         check("memory has new value", 7.5, d.memory.readDouble(0));
     }
@@ -265,8 +270,8 @@ public class MemoryModuleTest {
         TimingRow s1 = d.add(store(OpType.S_D, "F2", 0, "R0"));
         TimingRow s2 = d.add(store(OpType.S_D, "F4", 0, "R0"));
         d.run(40);
-        checkRow("S.D 1", s1, 1, 2, 14, 15);
-        checkRow("S.D 2", s2, 16, 17, 19, 20);
+        checkRow("S.D 1", s1, 1, 2, 12, 13);
+        checkRow("S.D 2", s2, 14, 15, 15, 16);
         check("last store wins", 2.0, d.memory.readDouble(0));
     }
 
@@ -277,8 +282,8 @@ public class MemoryModuleTest {
         TimingRow s = d.add(store(OpType.S_D, "F2", 0, "R0"));
         TimingRow other = d.add(load(OpType.L_D, "F6", 64, "R0"));
         d.run(60);
-        check("S.D issue", 16, s.issue);
-        check("independent L.D issues only after it", 17, other.issue);
+        check("S.D issue", 14, s.issue);
+        check("independent L.D issues only after it", 15, other.issue);
     }
 
     /** SW at 100 waits for its value (I1 on the CDB at 8); L.D at 96 overlaps, so it cannot issue. */
@@ -291,10 +296,10 @@ public class MemoryModuleTest {
         TimingRow s = d.add(store(OpType.SW, "R5", 100, "R0"));
         TimingRow l = d.add(load(OpType.L_D, "F4", 96, "R0"));
         d.run(30);
-        // store: issues with its value pending, latency 2-3, value at 8, access 9, writes 10
-        checkRow("SW 100", s, 1, 2, 9, 10);
-        // load: bytes 96..103 overlap 100..103, issues at 11, latency 12-13, hit 14, CDB 15
-        checkRow("L.D 96", l, 11, 12, 14, 15);
+        // store: issues with its value pending, value at 8, access (miss, 1 cycle) 9, writes 10
+        checkRow("SW 100", s, 1, 9, 9, 10);
+        // load: bytes 96..103 overlap 100..103, issues at 11, hit 12, CDB 13
+        checkRow("L.D 96", l, 11, 12, 12, 13);
         check("SW wrote 42", 42, d.memory.readInt(100));
     }
 
@@ -308,8 +313,8 @@ public class MemoryModuleTest {
         TimingRow s = d.add(store(OpType.SW, "R5", 100, "R0"));
         TimingRow l = d.add(load(OpType.L_D, "F4", 88, "R0"));
         d.run(30);
-        checkRow("L.D 88", l, 2, 3, 5, 6);
-        checkRow("SW 100", s, 1, 2, 9, 10);
+        checkRow("L.D 88", l, 2, 3, 3, 4);
+        checkRow("SW 100", s, 1, 9, 9, 10);
     }
 
     static void baseNotReady() {
@@ -322,8 +327,8 @@ public class MemoryModuleTest {
         String why = d.lsu.canIssue(d.program.get(0), d.regs, 1);
         check("reason", true, why != null && why.startsWith("base R1 not ready"));
         d.run(20);
-        // R1 arrives at 4 (write step comes before issue), latency 5-6, access 7, CDB 8
-        checkRow("L.D 0(R1)", l, 4, 5, 7, 8);
+        // R1 arrives at 4 (write step comes before issue), access 5, CDB 6
+        checkRow("L.D 0(R1)", l, 4, 5, 5, 6);
     }
 
     static void noFreeBuffer() {
@@ -339,15 +344,14 @@ public class MemoryModuleTest {
     static void bufferReuse() {
         Config cfg = Config.defaults();
         cfg.stationSize.put(StationType.LOAD, 1);
-        cfg.hitLatency = 0;
         cfg.missPenalty = 0;
         Driver d = new Driver(cfg);
         TimingRow a = d.add(load(OpType.L_D, "F0", 0, "R0"));
         TimingRow b = d.add(load(OpType.L_D, "F2", 8, "R0"));
         d.run(20);
-        checkRow("first", a, 1, 2, 3, 4);
-        // L1 freed in 4, reusable from 5
-        checkRow("second", b, 5, 6, 7, 8);
+        checkRow("first", a, 1, 2, 2, 3);
+        // L1 freed in 3, reusable from 4
+        checkRow("second", b, 4, 5, 5, 6);
     }
 
     static void blockedThenUnblocked() {
@@ -360,8 +364,8 @@ public class MemoryModuleTest {
         check("nothing started while blocked", 0, l.execStart);
         d.lsu.unblockAll();        // branch resolved in cycle 6 (right guess), after executeCycle(6)
         d.run(20);
-        // acts from 7: latency 7-8, access 9, CDB 10
-        checkRow("unblocked L.D", l, 1, 7, 9, 10);
+        // acts from 7: access 7, CDB 8
+        checkRow("unblocked L.D", l, 1, 7, 7, 8);
     }
 
     static void flush() {

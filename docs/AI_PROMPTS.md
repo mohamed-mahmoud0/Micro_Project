@@ -24,7 +24,7 @@ WHAT IT SIMULATES
 TIMING RULES (our agreed rules, they must match the lecture traces)
 - Each cycle: first the write-result stage (one result on the CDB; waiting stations and registers take it; the station is freed for the next cycle), then the execute stage, then the issue stage (one instruction per cycle, in order, into a free station of the right type).
 - An instruction may start executing the cycle after it issued and the cycle after its last operand arrived, then runs for its latency, then writes the next cycle. Example from the lecture: SUB.D issued at 4, operand written at 5, executes 6–7 (latency 2), writes at 8.
-- Loads and stores: issue only when a buffer is free, the base register is ready and no earlier unfinished load/store overlaps its bytes (address clash); otherwise issue stalls (FIFO), as in L13 and Quiz 3. The address (offset + base) is computed at issue. Then execute for the instruction's latency, then access the cache (hit latency, or hit latency + miss penalty on a miss) with hit-under-miss: at most one miss and one hit at a time, oldest first. A 0-cycle access (hit latency 0) happens in the last latency cycle. Loads then write on the CDB. Stores need their value first, write memory the cycle after the access and don't use the CDB.
+- Loads and stores: issue only when a buffer is free, the base register is ready and no earlier unfinished load/store overlaps its bytes (address clash); otherwise issue stalls (FIFO), as in L13 and Quiz 3. The address (offset + base) is computed at issue. Executing a load/store is its cache access: hit latency, or hit latency + miss penalty on a miss (the load/store latency setting is not used), with hit-under-miss: at most one miss and one hit at a time, oldest first. Loads then write on the CDB. Stores need their value first, write memory the cycle after the access and don't use the CDB.
 - Address clash: a load waits for any earlier unfinished store whose bytes overlap; a store waits for any earlier unfinished load or store whose bytes overlap.
 
 CACHE
@@ -90,7 +90,7 @@ Help me:
 3. Plan the order of work inside one cycle and explain why that order produces the lecture timings.
 4. Agree with me on what I need from the memory and branch modules.
 5. Explain how the in-order switch changes the timings, using a load that misses followed by an independent ADD.D.
-6. Check my engine against the lecture example: with L.D 2, hit latency 0 and miss penalty 0, add/sub 2, multiply 10, divide 40 the table must be: issue 1–6; L.D 2–3 / 4, L.D 3–4 / 5, MUL.D 6–15 / 16, SUB.D 6–7 / 8, DIV.D 17–56 / 57, ADD.D 9–10 / 11.
+6. Check my engine against the lecture example: with hit latency 2 and miss penalty 0 (loads take only the cache time), add/sub 2, multiply 10, divide 40 the table must be: issue 1–6; L.D 2–3 / 4, L.D 3–4 / 5, MUL.D 6–15 / 16, SUB.D 6–7 / 8, DIV.D 17–56 / 57, ADD.D 9–10 / 11. (Pending the TA: with our cache the 2nd L.D is a second cold miss and runs 4–5 / 6, shifting the rest; see Open question 1 in the plan.)
 7. Review my code when I paste it.
 ```
 
@@ -102,7 +102,7 @@ MY MODULE: memory (byte memory, cache, load and store buffers).
 What it must do:
 - A byte-addressed memory that can read and write 4-byte ints, 4-byte floats, 8-byte longs and 8-byte doubles, with an error on unaligned addresses.
 - A fully associative cache: decide hit or miss, bring blocks in, evict the least recently used block, count hits and misses, write-through and write-allocate.
-- Load and store buffers: a load/store issues only when a buffer is free, its base register is ready and no earlier unfinished load/store overlaps its bytes (otherwise issue stalls); compute the address at issue; execute for the op's latency; then access the cache with hit-under-miss (one miss and one hit at a time, oldest first), taking hit latency, plus the miss penalty on a miss. A 0-cycle access happens in the last latency cycle.
+- Load and store buffers: a load/store issues only when a buffer is free, its base register is ready and no earlier unfinished load/store overlaps its bytes (otherwise issue stalls); compute the address at issue; executing is the cache access, with hit-under-miss (one miss and one hit at a time, oldest first), taking hit latency, plus the miss penalty on a miss (the load/store latency setting is not used).
 - Loads finish by putting their value on the CDB; stores finish by writing memory, with no CDB.
 - Support blocking and flushing for branches.
 
@@ -111,7 +111,7 @@ Help me:
 2. Walk through LRU on a small example and how I can track it.
 3. Explain the three memory hazards (store then load, load then store, store then store) and why overlapping bytes matter (L.D at 96 vs SW at 100).
 4. Help me plan the stages a load or store goes through and what makes it wait at each one.
-5. Give me test cases to check myself: addresses 0, 8, 16, 0 with block 16 should be miss, hit, miss, hit; an eviction with 2 lines; the overlap cases; two independent L.Ds whose executions overlap (2–3 and 3–4); Quiz 3 V2, where the S.D that clashes with the L.D issues at 11.
+5. Give me test cases to check myself: addresses 0, 8, 16, 0 with block 16 should be miss, hit, miss, hit; an eviction with 2 lines; the overlap cases; a hit that runs while a miss is in progress; Quiz 3 V2, where the S.D that clashes with the L.D issues at 11.
 6. Review my code when I paste it.
 ```
 
@@ -169,7 +169,7 @@ What it must do:
 - The report (collecting everyone's sections) and the final zip.
 
 Help me:
-1. Work through, cycle by cycle, the expected table for the lecture example (L.D F6,32(R2) / L.D F2,44(R3) / MUL.D F0,F2,F4 / SUB.D F8,F6,F2 / DIV.D F10,F0,F6 / ADD.D F6,F8,F2) with L.D 2, add/sub 2, multiply 10, divide 40, hit latency 0 and miss penalty 0. Let me try each cycle first, then check me.
+1. Work through, cycle by cycle, the expected table for the lecture example (L.D F6,32(R2) / L.D F2,44(R3) / MUL.D F0,F2,F4 / SUB.D F8,F6,F2 / DIV.D F10,F0,F6 / ADD.D F6,F8,F2) with add/sub 2, multiply 10, divide 40, hit latency 2 and miss penalty 0 (loads take only the cache time; see Open question 1 in the plan for the 2nd L.D). Let me try each cycle first, then check me.
 2. Do the same for the spec loop with 4 iterations and the default settings.
 3. Then the same two programs in regular-pipeline mode, and explain where and why the timings differ from Tomasulo.
 4. Help me design each of the other test programs so it really triggers the case it is meant to test.

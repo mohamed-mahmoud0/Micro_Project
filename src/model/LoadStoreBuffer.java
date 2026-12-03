@@ -1,16 +1,14 @@
 package model;
 
 /** Load or store buffer. Owner: shared (Person 2 keeps it, Person 3 uses it).
- *  Person 3 changed the phases and added: seq, issueCycle, execDoneCycle, unblockedCycle, waitReason,
+ *  Person 3 changed the phases and added: seq, issueCycle, unblockedCycle, waitReason,
  *  copy(), clear(), isLoad(), lastByte(). Only the memory module changes these objects. */
 public class LoadStoreBuffer {
     /** Where the buffer is in its life. The address is already known at issue. */
     public enum Phase {
         FREE,        // not in use
-        WAITING,     // issued; may start executing from the next cycle (or is blocked by a branch)
-        EXECUTE,     // counting down the op's latency
-        WAIT_CACHE,  // latency done; waiting for a cache slot or (store) for its value
-        ACCESS,      // using the cache (hit latency, + miss penalty on a miss)
+        WAITING,     // issued; waiting for the next cycle, a cache slot, (store) its value, or a branch
+        ACCESS,      // executing = using the cache (hit latency, + miss penalty on a miss)
         DONE         // access finished: a load waits for the CDB, a store waits to write memory
     }
 
@@ -37,7 +35,6 @@ public class LoadStoreBuffer {
     // ---- added by Person 3 ----
     public long seq = -1;            // program order among loads/stores (lower = older)
     public int issueCycle;
-    public int execDoneCycle;        // last cycle of the latency countdown (0 = not yet)
     public int unblockedCycle;       // cycle the branch unblocked it; it may act from the next one
     public String waitReason;        // why it waits this cycle, for the GUI / event log
 
@@ -74,7 +71,6 @@ public class LoadStoreBuffer {
         row = null;
         seq = -1;
         issueCycle = 0;
-        execDoneCycle = 0;
         unblockedCycle = 0;
         waitReason = null;
         freeFrom = freeFromCycle;
@@ -101,7 +97,6 @@ public class LoadStoreBuffer {
         b.freeFrom = freeFrom;
         b.seq = seq;
         b.issueCycle = issueCycle;
-        b.execDoneCycle = execDoneCycle;
         b.unblockedCycle = unblockedCycle;
         b.waitReason = waitReason;
         return b;
