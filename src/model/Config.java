@@ -20,6 +20,34 @@ public class Config {
 
     /** The default settings listed under Person 1 in the plan. */
     public static Config defaults() {
-        throw new UnsupportedOperationException("TODO Person 1");
+       Config c = new Config();
+
+        for (OpType op : OpType.values()) {
+            int lat = switch (op) {
+                case ADD_D, SUB_D, ADD_S, SUB_S -> 2;
+                case MUL_D, MUL_S -> 10;
+                // ... your lines here ...
+                case DIV_D, DIV_S -> 40;
+                case LW, LD, L_S, L_D, SW, SD, S_S, S_D -> 2;
+                case ADDI, SUBI, BNE, BEQ -> 1;
+            };
+            c.latency.put(op, lat);
+        }
+
+        c.stationSize.put(StationType.FP_ADD, 3);
+        // ... your lines here ...
+        c.stationSize.put(StationType.FP_MUL, 2);
+        c.stationSize.put(StationType.INT, 2);
+        c.stationSize.put(StationType.LOAD, 3);
+        c.stationSize.put(StationType.STORE, 3);
+
+        c.cacheSize = 256;
+        // ... your lines here ...
+        c.blockSize = 16;
+        c.hitLatency = 1;
+        c.missPenalty = 10;
+        c.memorySize = 65536;
+
+        return c;
     }
 }

@@ -1,2 +1,5 @@
 ; A store then a load to the same address. Owner: Person 1
-; TODO Person 1
+S.D  F2, 0(R1)      ; store to address R1
+L.D  F4, 0(R1)      ; load from the same address: must wait for the store
+SW   R5, 4(R1)      ; 4-byte store at R1+4: overlaps the 8 bytes above
+L.D  F6, 0(R1)      ; must wait for the SW
