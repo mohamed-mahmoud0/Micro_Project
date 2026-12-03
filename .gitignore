@@ -5,6 +5,7 @@ out/
 *.iml
 .vscode/
 .classpath
+.pdf
 .project
 .settings/
 bin/
