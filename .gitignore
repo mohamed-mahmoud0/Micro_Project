@@ -1,0 +1,11 @@
+out/
+*.class
+.DS_Store
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+bin/
+*.zip

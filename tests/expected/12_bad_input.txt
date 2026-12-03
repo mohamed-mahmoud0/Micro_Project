@@ -1,0 +1,2 @@
+; Test 12: Bad input file: clear errors, no crash
+; TODO list the expected error messages

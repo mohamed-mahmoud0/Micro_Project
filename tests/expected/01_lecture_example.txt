@@ -1,0 +1,9 @@
+; Test 1: L11-12 Example 1 with lecture latencies
+; instruction | issue | exec start | exec end | write
+; Settings: L.D 2, hit 0, penalty 0, add/sub 2, mul 10, div 40
+L.D F6, 32(R2)    | 1 | 2 | 3 | 4
+L.D F2, 44(R3)    | 2 | 3 | 4 | 5
+MUL.D F0, F2, F4  | 3 | 6 | 15 | 16
+SUB.D F8, F6, F2  | 4 | 6 | 7 | 8
+DIV.D F10, F0, F6 | 5 | 17 | 56 | 57
+ADD.D F6, F8, F2  | 6 | 9 | 10 | 11

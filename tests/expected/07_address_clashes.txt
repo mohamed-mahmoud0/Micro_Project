@@ -1,0 +1,3 @@
+; Test 7: Store-load, load-store, store-store, same address
+; instruction | issue | exec start | exec end | write
+; TODO work out by hand with the rules in plan section 1.4

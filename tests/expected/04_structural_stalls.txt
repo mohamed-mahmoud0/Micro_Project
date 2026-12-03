@@ -1,0 +1,3 @@
+; Test 4: All station sizes = 1
+; instruction | issue | exec start | exec end | write
+; TODO work out by hand with the rules in plan section 1.4

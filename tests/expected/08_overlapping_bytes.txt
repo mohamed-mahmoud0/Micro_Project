@@ -1,0 +1,3 @@
+; Test 8: L.D at 96 with SW at 100
+; instruction | issue | exec start | exec end | write
+; TODO work out by hand with the rules in plan section 1.4
