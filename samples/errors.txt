@@ -1,0 +1,7 @@
+; Every line has a mistake, for testing error messages. Owner: Person 1
+ADDD F2, F0, F4
+ADD.D F2, R1, F4
+ADD.D F40, F0, F4
+L.D F0, 8[R1]
+ADD.D F2, F0
+BNE R1, R2, NOWHERE
