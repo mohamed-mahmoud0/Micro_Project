@@ -1,3 +1,18 @@
-; Test 6: L13 loop with a first-load miss
-; Owner: Person 3   Priority: 2
-; TODO write the program
+//Test 6 : checks first load misses next three hit 
+
+
+//@settings hit=1 penalty=7 block=64
+//Starting values: tests/values/06_l13_loop.txt
+
+//Expected: 4 iterations (R1 = 32, 24, 16, 8), cache: 1 miss, then hits
+//Expected final values: R1 = 0, M[32] = 2.0, M[24] = 4.0, M[16] = 6.0, M[8] = 8.0
+
+LOOP: L.D   F0, 0(R1)
+      MUL.D F4, F0, F2
+      S.D   F4, 0(R1)
+      SUBI  R1, R1, #8
+      BNE   R1, R2, LOOP
+
+
+// ony one  cache miss brings entire 64 byte block into the cache 
+// first iteration r1 =  32 

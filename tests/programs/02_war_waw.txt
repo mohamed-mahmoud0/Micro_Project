@@ -1,3 +1,21 @@
-; Test 2: Straight-line WAR + WAW code
-; Owner: Person 2   Priority: 2
-; TODO write the program
+//Test 2 : checks WAR and WAW hazards using register renaming
+//  assume starting values F2 = 8.0, F4 = 2.0, F8 = 1.0, F10 = 6.0, F14 = 2.0
+
+// @settings defaults
+ //Starting values: tests/values/02_war_waw.txt;
+
+
+DIV.D F0, F2, F4; 
+//takes 40 cycles answer=4
+ADD.D F6, F0, F8; 
+// F0 isnt ready --RAW
+SUB.D F8, F10, F14; 
+// can execute while ADD waits for F0 all values are ready
+//WAR value of F8 is changed while ADD is waiting 
+
+MUL.D F6, F10, F8; 
+// F8 isnt ready RAW hazard 
+// WAW  ADD want to put its the redult in same reg as MUL  
+
+
+ // checks --> if ADD keeps old value (WAR) , and thats its late result doent overwrite MUL thru renaming 

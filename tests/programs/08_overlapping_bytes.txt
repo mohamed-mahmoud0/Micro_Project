@@ -1,3 +1,13 @@
-; Test 8: L.D at 96 with SW at 100
-; Owner: Person 3   Priority: 3
-; TODO write the program
+// Test 8: checks whether memory accesses overlap in bytes even when their starting addresses differ
+//@settings defaults
+//Starting values: r0 = 0 
+
+
+ADDI R5, R0, #42
+SW   R5, 100(R0) 
+// word takes 4 bytes  each memory holds one byte so uses 100,101,102,103
+// must wait for prev to store 42
+L.D  F2, 88(R0) 
+// can issue byet ranges dont overlap     
+L.D  F4, 96(R0)     
+// overlaps LD reads 8 bytes so pverlaps with SW RAW  

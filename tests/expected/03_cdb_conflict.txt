@@ -1,3 +1,7 @@
-; Test 3: Two instructions ending in the same cycle
-; instruction | issue | exec start | exec end | write
-; TODO work out by hand with the rules in plan section 1.4
+//Test 3: Two instructions ending in the same cycle. Settings: defaults
+//iter | instruction | issue | exec start | exec end | write
+1 | ADD.D F2, F0, F4 | 1 | 2 | 3 | 4
+1 | ADDI R1, R0, #5  | 2 | 3 | 3 | 5
+1 | SUB.D F6, F2, F8 | 3 | 5 | 6 | 7
+1 | ADDI R3, R1, #1  | 4 | 6 | 6 | 8
+; final: F2 = 5.0, R1 = 5, F6 = 4.0, R3 = 6

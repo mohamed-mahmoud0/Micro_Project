@@ -1,3 +1,9 @@
-; Test 14: Pre-branch write during the wait, then a mispredict
-; instruction | issue | exec start | exec end | write
-; TODO work out by hand with the rules in plan section 1.4
+; Test 14: Pre-branch write during the wait, then a mispredict. Settings: defaults
+; iter | instruction | issue | exec start | exec end | write
+1 | MUL.D F2, F4, F6  | 1  | 2  | 11 | 12
+1 | LW R1, 0(R0)      | 2  | 3  | 13 | 14
+1 | BNE R1, R0, SKIP  | 3  | 15 | 15 | -
+1 | ADD.D F2, F8, F8  | 4  | flushed
+1 | ADD.D F10, F2, F8 | 16 | 17 | 18 | 19
+1 | ADD.D F2, F8, F8  | 17 | 18 | 19 | 20
+; final: F10 = 7.0, F2 = 2.0. Predictor entry 2: 10 -> 01

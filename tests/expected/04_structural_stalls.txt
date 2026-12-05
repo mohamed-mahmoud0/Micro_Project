@@ -1,3 +1,8 @@
-; Test 4: All station sizes = 1
-; instruction | issue | exec start | exec end | write
-; TODO work out by hand with the rules in plan section 1.4
+; Test 4: All station sizes = 1. Settings: FP_ADD=1 FP_MUL=1 INT=1 LOAD=1 STORE=1
+; iter | instruction | issue | exec start | exec end | write
+1 | ADD.D F2, F0, F4  | 1  | 2  | 3  | 4
+1 | ADD.D F6, F0, F4  | 5  | 6  | 7  | 8
+1 | MUL.D F10, F0, F4 | 6  | 7  | 16 | 17
+1 | L.D F12, 0(R0)    | 7  | 8  | 18 | 19
+1 | L.D F14, 8(R0)    | 20 | 21 | 21 | 22
+; final: F2 = 5.0, F6 = 5.0, F10 = 6.0, F12 = 1.5, F14 = 2.5

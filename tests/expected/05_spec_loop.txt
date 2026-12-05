@@ -1,3 +1,31 @@
-; Test 5: Spec loop, 4 iterations: one flush at the exit
-; instruction | issue | exec start | exec end | write
-; TODO work out by hand with the rules in plan section 1.4
+; Test 5
+; iter | instruction | issue | exec start | exec end | write
+- | ADDI R1, R0, #0  | 1  | 2  | 2  | 3
+- | ADDI R2, R0, #32 | 2  | 3  | 3  | 4
+1 | L.D F0, 0(R1)    | 3  | 4  | 14 | 15
+1 | MUL.D F2, F0, F4 | 4  | 16 | 25 | 27
+1 | ADD.D F2, F2, F6 | 5  | 28 | 29 | 30
+1 | S.D F2, 0(R1)    | 16 | 31 | 31 | 32
+1 | ADDI R1, R1, #8  | 17 | 18 | 18 | 19
+1 | BNE R1, R2, LOOP | 18 | 20 | 20 | -
+2 | L.D F0, 0(R1)    | 19 | 21 | 21 | 22
+2 | MUL.D F2, F0, F4 | 20 | 23 | 32 | 33
+2 | ADD.D F2, F2, F6 | 21 | 34 | 35 | 36
+2 | S.D F2, 0(R1)    | 23 | 37 | 37 | 38
+2 | ADDI R1, R1, #8  | 24 | 25 | 25 | 26
+2 | BNE R1, R2, LOOP | 25 | 27 | 27 | -
+3 | L.D F0, 0(R1)    | 26 | 28 | 38 | 39
+3 | MUL.D F2, F0, F4 | 28 | 40 | 49 | 51
+3 | ADD.D F2, F2, F6 | 29 | 52 | 53 | 54
+3 | S.D F2, 0(R1)    | 40 | 55 | 55 | 56
+3 | ADDI R1, R1, #8  | 41 | 42 | 42 | 43
+3 | BNE R1, R2, LOOP | 42 | 44 | 44 | -
+4 | L.D F0, 0(R1)    | 43 | 45 | 45 | 46
+4 | MUL.D F2, F0, F4 | 44 | 47 | 56 | 57
+4 | ADD.D F2, F2, F6 | 45 | 58 | 59 | 60
+4 | S.D F2, 0(R1)    | 47 | 61 | 61 | 62
+4 | ADDI R1, R1, #8  | 48 | 49 | 49 | 50
+4 | BNE R1, R2, LOOP | 49 | 51 | 51 | -
+5 | L.D F0, 0(R1)    | 50 | flushed
+; final: R1 = 32, F0 = 4.0, F2 = 9.0, M[0] = 3.0, M[8] = 5.0, M[16] = 7.0, M[24] = 9.0
+; cache: 2 misses (iter 1 and 3 L.D), 6 hits. Predictor entry 7: 10 -> 11 -> 11 -> 11 -> 10
