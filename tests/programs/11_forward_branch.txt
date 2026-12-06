@@ -1,3 +1,23 @@
-; Test 11: Forward branch over an if-block, taken and not taken
-; Owner: Person 4   Priority: 2
-; TODO write the program
+//Test 11:  checks 2 branches one prediction correct one incorrectly
+
+
+ADDI R1, R0, #5
+//r1=5
+ADDI R2, R0, #5
+//r2=5
+BEQ R1, R2, SKIP1
+//equal so branch is taken  jump to SKIP1
+ADD.D F2, F0, F0
+
+
+SKIP1:
+ADDI  R3, R1, #0
+BNE   R1, R2, SKIP2 
+//equal branch not taken 
+//predicted will take branch since bne  was issued 
+SUB.D F4, F6, F8
+//runs afer flush
+
+SKIP2:
+MUL.D F10, F6, F8
+

@@ -1,0 +1,7 @@
+; Starting values for spec_loop.txt
+F4 = 2.0
+F6 = 1.0
+M[0] = 1.0
+M[8] = 2.0
+M[16] = 3.0
+M[24] = 4.0

@@ -1,4 +1,28 @@
-; Test 13: program 05_spec_loop in regular pipeline mode. Owner: Person 2 (Person 6 works out the table)
-; instruction | issue | exec start | exec end | write
-; DISCUSS first: can two instructions start in the same cycle, and when does a load/store count as started?
-; TODO work out by hand
+; iter | instruction | issue | exec start | exec end | write   ("-" = no write)
+- | ADDI R1, R0, #0  | 1  | 2   | 2   | 3
+- | ADDI R2, R0, #32 | 2  | 3   | 3   | 4
+1 | L.D F0, 0(R1)    | 3  | 4   | 14  | 15
+1 | MUL.D F2, F0, F4 | 4  | 16  | 25  | 26
+1 | ADD.D F2, F2, F6 | 5  | 27  | 28  | 29
+1 | S.D F2, 0(R1)    | 16 | 30  | 30  | 31
+1 | ADDI R1, R1, #8  | 17 | 30  | 30  | 31
+1 | BNE R1, R2, LOOP | 18 | 32  | 32  | -
+2 | L.D F0, 0(R1)    | 33 | 34  | 34  | 35
+2 | MUL.D F2, F0, F4 | 34 | 36  | 45  | 46
+2 | ADD.D F2, F2, F6 | 35 | 47  | 48  | 49
+2 | S.D F2, 0(R1)    | 36 | 50  | 50  | 51
+2 | ADDI R1, R1, #8  | 37 | 50  | 50  | 51
+2 | BNE R1, R2, LOOP | 38 | 52  | 52  | -
+3 | L.D F0, 0(R1)    | 53 | 54  | 64  | 65
+3 | MUL.D F2, F0, F4 | 54 | 66  | 75  | 76
+3 | ADD.D F2, F2, F6 | 55 | 77  | 78  | 79
+3 | S.D F2, 0(R1)    | 66 | 80  | 80  | 81
+3 | ADDI R1, R1, #8  | 67 | 80  | 80  | 81
+3 | BNE R1, R2, LOOP | 68 | 82  | 82  | -
+4 | L.D F0, 0(R1)    | 83 | 84  | 84  | 85
+4 | MUL.D F2, F0, F4 | 84 | 86  | 95  | 96
+4 | ADD.D F2, F2, F6 | 85 | 97  | 98  | 99
+4 | S.D F2, 0(R1)    | 86 | 100 | 100 | 101
+4 | ADDI R1, R1, #8  | 87 | 100 | 100 | 101
+4 | BNE R1, R2, LOOP | 88 | 102 | 102 | -
+; no prediction, so no flush. Total 102 cycles vs 62 with Tomasulo.
