@@ -20,4 +20,8 @@ public class CycleSnapshot {
     public List<String> events = new ArrayList<>();
     public String cdbTag;                                      // null = nothing on the CDB
     public double cdbValue;
+    public byte[] memory;                                      // copy of the data memory, for the GUI's
+                                                               // Memory panel (null = not sent).
+                                                               // Added by Person 5, Dec 7: TA notes say
+                                                               // the output must show memory.
 }
