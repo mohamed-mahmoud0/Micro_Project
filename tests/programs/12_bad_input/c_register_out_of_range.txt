@@ -1,2 +1,2 @@
 ADD.D F40, F0, F4
-//F40 doesn't exist (only F0–F31)
+;F40 doesn't exist (only F0–F31)

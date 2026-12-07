@@ -1,7 +1,7 @@
-// Test 2
+; Test 2
 
 
-// iter | instruction | issue | exec start | exec end | write   ("-" = no write: branches; "flushed" = removed by a mispredict)
+; iter | instruction | issue | exec start | exec end | write   ("-" = no write: branches; "flushed" = removed by a mispredict)
 1 | L.D F6, 32(R2)    | 1 | 2  | 3  | 4
 1 | L.D F2, 44(R3)    | 2 | 4  | 5  | 6
 1 | MUL.D F0, F2, F4  | 3 | 7  | 16 | 17

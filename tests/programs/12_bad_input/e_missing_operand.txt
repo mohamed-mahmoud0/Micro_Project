@@ -1,3 +1,2 @@
 ADD.D F2, F0
-//only 2 operands instead of 3
-
+;only 2 operands instead of 3

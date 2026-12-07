@@ -1,19 +1,16 @@
-//Test 3 : checks CDB conflicts
-//assume starting values F0 = 2.0, F4 = 3.0, F8 = 1.0
+;Test 3 : checks CDB conflicts
+;assume starting values F0 = 2.0, F4 = 3.0, F8 = 1.0
 
-//@settings defaults
-//Starting values: tests/values/03_cdb_conflict.txt
-//Expected final values: F2 = 5.0, R1 = 5, F6 = 4.0, R3 = 6
+;@settings defaults
+;Starting values: tests/values/03_cdb_conflict.txt
+;Expected final values: F2 = 5.0, R1 = 5, F6 = 4.0, R3 = 6
 
-// Common Data Bus only one instruction can use it per cycle
-// Two instreuctons finish together OLDER writes first
+; Common Data Bus only one instruction can use it per cycle
+; Two instreuctons finish together OLDER writes first
 
 ADD.D F2, F0, F4;
 ADDI R1, R0, #5;
-//first pair clashes addi starts one cycle later but both finish at the same time 
+;first pair clashes addi starts one cycle later but both finish at the same time 
 SUB.D F6, F2, F8;
 ADDI R3, R1, #1;
-// second pair clashes sub waits for F2, second addi waits for r1 so they finish at the same time 
-
-
-
+; second pair clashes sub waits for F2, second addi waits for r1 so they finish at the same time

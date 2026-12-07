@@ -1,5 +1,5 @@
-//Test 6: 
-//iter | instruction | issue | exec start | exec end | write
+;Test 6: 
+;iter | instruction | issue | exec start | exec end | write
 1 | L.D F0, 0(R1)     | 1  | 2  | 9  | 10
 1 | MUL.D F4, F0, F2  | 2  | 11 | 20 | 22
 1 | S.D F4, 0(R1)     | 11 | 23 | 23 | 24
