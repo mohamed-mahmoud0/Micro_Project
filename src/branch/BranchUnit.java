@@ -42,7 +42,6 @@ import java.util.List;
     // including every register's value and Qi tag.
     // The saved registers must not share Register objects with the live file.
         savedRegisters = registers.save();
-        savedRegisters = registers.save();
         unresolved = true;
         
         if (predictedTaken) {

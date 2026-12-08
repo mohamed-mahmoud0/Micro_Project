@@ -12,6 +12,14 @@ public class TimingRow {
     public boolean flushed;
 
     public TimingRow copy() {
-        throw new UnsupportedOperationException("TODO Person 2");
+        TimingRow c = new TimingRow();
+        c.instruction = instruction;
+        c.iteration = iteration;
+        c.issue = issue;
+        c.execStart = execStart;
+        c.execEnd = execEnd;
+        c.write = write;
+        c.flushed = flushed;
+        return c;
     }
 }

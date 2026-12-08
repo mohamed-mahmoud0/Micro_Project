@@ -24,6 +24,12 @@ CSEN 702 Microprocessors · Winter 2026 · Groups of 6
 | Dec 3 | **Address calculations *start* in program order and may overlap.** The earlier wording ("only after every earlier load/store has one") contradicted the lecture trace (2nd L.D executes 3–4 while the 1st executes 2–3). | 1.4, Person 3 |
 | Dec 3 | **Hit latency 0 defined:** the cache access takes no cycles and does not occupy the cache. | 1.4 |
 | Dec 3 | Added open questions for the TA and a proposed workload rebalance. | [Open questions](#open-questions) |
+| Dec 3 | **Address clashes stall issue, as in L13 slides 32–34 and Quiz 3.** A load/store issues only when a buffer is free, its base register is ready (load buffers have no Qj in the lecture) and no earlier unfinished load/store overlaps its bytes; otherwise issue stops (FIFO). The address is computed at issue. The clashing instruction issues the cycle after the earlier access writes back (Quiz 3 V2: `L.D` writes 10, `S.D` issues 11). The core calls `canIssue` before issuing a load/store. Replaces "address calculations start in program order". | 1.3, 1.4, 1.5, Person 2, Person 3 |
+| Dec 3 | **Hit-under-miss** (Quiz 3): at most one miss and one hit in progress; a hit may run during a miss, a second miss waits. Replaces "only one cache access at a time". | 1.3, Person 3 |
+| Dec 3 | **Load/store execute time = cache time only** (Person 3): hit latency on a hit, hit latency + miss penalty on a miss. The load/store latency setting is no longer used. Quiz 3 V2 is reproduced with hit 2, penalty 6. Side effect: L11–12 Example 1 (hit 2, penalty 0) gives the 2nd `L.D` 4…5 / 6, because the cache starts empty and two misses cannot overlap (asking the TA). | 1.4, Person 2 (Done when), Person 3, Open questions |
+| Dec 8 | **Hit latency must be at least 1** (the settings check rejects 0). Only the load/store latency may be 0. Replaces the Dec 3 "hit latency 0" row. | 1.4, Person 1 |
+| Dec 8 | **Project clarification from the TA.** (1) Load/store execution = load/store latency + hit latency, + miss penalty on a miss; set the load/store latency to 0 for the lecture examples (cache time only). (2) Two memory operations execute at the same time, of any kind (replaces hit-under-miss); we may assume they touch different blocks. (3) Memory starts with 4, 2, 3, 6, 5, 10, 7, 8, 9, 9 as doubles in bytes 0–79 (`Config.defaults()`). (4) The settings check allows load/store latency 0. L11–12 Example 1 now matches the lecture table. Address clashes follow L13 Part 2 (slides 25–34), as we already do. | 1.3, 1.4, Person 2 (Done when), Person 3, Person 6, Open questions |
+| Dec 3 | **Regular pipeline moved from Person 6 to Person 2.** It is now a switch in the same engine, not a second simulator; the `pipeline` package is gone. Person 6 keeps tests and the report, works out the expected in-order tables, and helps whoever is behind from Dec 6. Test 13 moves to Person 2. | 1.3, 1.5, Person 2, Person 5, Person 6, Part 3 |
 
 ---
 
@@ -118,13 +124,14 @@ The lecture's loop example (L13) never needed a prediction: integer instructions
 - **Replacement:** LRU (L5–6 slide 28).
 - **Writes:** write-through (memory always correct) and write-allocate (a store miss brings the block in).
 - Accesses must be **aligned** to their size (a double at a multiple of 8, a word at a multiple of 4), so an access never spans two blocks. The parser/engine reports an error otherwise.
-- **Only one cache access at a time** (L13: two loads or two stores can't execute together). If several are ready, the oldest goes first.
+- **Two memory operations at once** (project clarification): any two loads/stores may execute at the same time (two misses, two hits, or one of each); a third waits. We may assume the two touch different blocks, so there is no same-block rule. If several are ready, the oldest goes first. *(revised Dec 8, replaces hit-under-miss)*
 
 ### Address clashes (L13 slides 26–34)
 
-- Effective address calculations **start** in program order (see 1.4).
-- A **load** may not access the cache while an earlier, unfinished **store** overlaps its bytes (RAW through memory).
-- A **store** may not access the cache while an earlier, unfinished **load or store** overlaps its bytes (WAR and WAW through memory).
+- The clash check happens **at issue**, as in L13 slides 32–34: the address (offset + base) is computed when the load/store reaches the head of the queue, so its **base register must be ready** (load buffers have no Qj in the lecture). A store's *value* may still be pending (V/Q). *(revised Dec 3)*
+- A **load** may not issue while an earlier, unfinished **store** overlaps its bytes (RAW through memory).
+- A **store** may not issue while an earlier, unfinished **load or store** overlaps its bytes (WAR and WAW through memory).
+- While it cannot issue, **issue stalls** and nothing behind it issues (FIFO). "Unfinished" lasts up to and including the earlier access's write cycle, so it issues the cycle after (Quiz 3 V2: `L.D` writes 10, `S.D` issues 11).
 - **Overlap = the byte ranges intersect**, not just equal start addresses. An 8-byte `L.D` at 96 clashes with a 4-byte `SW` at 100.
 
 ### Two results on the CDB in the same cycle
@@ -133,6 +140,12 @@ The lecture's loop example (L13) never needed a prediction: integer instructions
 - **Priority 1:** a result that a waiting branch needs (`Qj`/`Qk` of an unresolved branch).
 - **Priority 2:** otherwise the oldest instruction (earliest issue cycle) wins.
 - Losers keep their result in their station and try again next cycle. The station stays busy until it writes.
+
+### Regular pipeline (no out-of-order)
+
+- The spec's "no out-of-order" mode is a **switch in the same engine**, not a second simulator. Same stations, registers, cache, latencies and GUI tables.
+- When it is on, two extra rules apply: an instruction may not start executing until every earlier instruction has started, and at a branch issue stops until the branch resolves (no prediction, so nothing is ever blocked or flushed).
+- Running the same program in both modes shows how much time Tomasulo saves, for example an independent `ADD.D` that no longer waits behind a load that misses.
 
 ## 1.4 Timing rules
 
@@ -147,12 +160,11 @@ These rules reproduce the lecture traces (L11–12 Example 1, L13 loop). The cod
 
 ### Loads and stores
 
-1. **Address calculation** (offset + base register), once the base register is ready. Calculations **start in program order**: a buffer may start only after every earlier load/store has *started* its calculation. Calculations may overlap. It takes the user's latency for that load/store type. *(revised Dec 3)*
-2. **Clash check.** If an earlier access overlaps, wait.
-3. **Cache access**, when the cache is free: hit latency on a hit, hit latency + miss penalty on a miss. Hit or miss is decided, and the cache updated, when the access starts. **If the access takes 0 cycles** (hit latency 0 on a hit), it happens at the end of the address calculation and does not occupy the cache. *(added Dec 3)*
+1. **Issue** only when a buffer is free, the base register is ready and there is no clash (1.3); the address is computed at issue. *(revised Dec 3)*
+2. **Execute**, from the cycle after issue, when one of the two memory ports is free (1.3): load/store latency + hit latency, + miss penalty on a miss. Hit or miss is decided, and the cache updated, when execution starts. *(revised Dec 8)* A load/store counts as *started* (for the regular-pipeline switch) when this access starts. *(revised Dec 3)*
 4. A **load** then writes on the CDB like any result. A **store** writes memory at the end of its access, does not use the CDB, and records that cycle as its write cycle. A store needs its value (`V`) before step 3.
 
-Total load/store time = own latency + hit latency (+ miss penalty). Example: `L.D` = 2, hit = 1, penalty = 10 gives 3 cycles on a hit, 13 on a miss. The lecture examples each used only one of these numbers; we use all of them so every user input has an effect. *(Confirm with the TA — see [Open questions](#open-questions).)*
+Total load/store time = load/store latency + hit latency (+ miss penalty). Defaults (latency 2, hit 1, penalty 10): 3 cycles on a hit, 13 on a miss. The lectures have no separate load/store latency, so for them set it to **0**: L13 = latency 0, hit 1, penalty 7 (miss 8, then 1); Quiz 3 = latency 0, hit 2, penalty 6 (2 cycles, first miss 8); L11–12 Example 1 = latency 0, hit 2, penalty 0. *(revised Dec 8)*
 
 ### Branches
 
@@ -174,11 +186,10 @@ Plain Java 17+ with no external libraries. The GUI uses Swing, which ships with 
 |---|---|---|
 | `model` | Shared data classes: `OpType`, `StationType`, `Instruction`, `TimingRow`, `ReservationStation`, `LoadStoreBuffer`, `Register`, `RegisterFile`, `Config`, `CycleSnapshot` | Shared (Day 1 meeting), Person 2 keeps it |
 | `input` | Reading the code file, the settings defaults and checks, loading starting values | Person 1 |
-| `core` | The `Simulator`: the clock, issue, execute, write result, CDB choice, snapshots | Person 2 |
+| `core` | The `Simulator`: the clock, issue, execute, write result, CDB choice, snapshots, and the in-order (regular pipeline) switch | Person 2 |
 | `memory` | Byte memory, the cache, the load/store buffers | Person 3 |
 | `branch` | The predictor and branch handling (blocking, flush, `Qi`/value restore) | Person 4 |
 | `gui` | Settings window, main window with all tables, cycle buttons | Person 5 |
-| `pipeline` | The regular in-order pipeline | Person 6 |
 | `tests/` (folder) | Test programs, expected answers, the runner that checks them | Person 6 |
 
 **The rule that lets six people work in parallel: the engine never touches the GUI, and the GUI never changes the engine.**
@@ -198,7 +209,7 @@ Plain Java 17+ with no external libraries. The GUI uses Swing, which ships with 
 | `ReservationStation` | FP add, FP mul or integer station | tag, busy, op, Vj, Vk, Qj, Qk, the cycle each operand arrived, A (immediate), remaining cycles, started, done, blocked, result, timing row, free-from cycle |
 | `LoadStoreBuffer` | Load or store buffer | tag, busy, op, base value or tag, offset, address (unknown until computed), store value or tag, phase, remaining cycles, blocked, hit or miss, result, timing row |
 | `Register` / `RegisterFile` | The FP and integer registers | each register: value and Qi tag; the file: F0–F31 and R0–R31, get a register by name, **save all Qi tags and values, restore saved Qi tags and values** *(revised Dec 3)* |
-| `Config` | Everything the user sets | latency per instruction type, size per station type, cache size, block size, hit latency, miss penalty, memory size, starting register values, starting memory values; a defaults function |
+| `Config` | Everything the user sets | latency per instruction type, size per station type, cache size, block size, hit latency, miss penalty, memory size, in-order switch, starting register values, starting memory values; a defaults function |
 | `CycleSnapshot` | What the GUI shows for one cycle | cycle, finished, timing rows, stations, load and store buffers, registers, cache lines, hits, misses, queue, predictor table, events, what went on the CDB |
 
 Simplest is to store every value as a `double` (integer registers too) and cast to an integer for `ADDI`/`SUBI` and addresses. `R0` is always 0.
@@ -209,11 +220,12 @@ The names are suggestions; Persons 2, 3 and 4 agree on the exact methods on Day 
 
 | Module | Ability | What it does |
 |---|---|---|
-| memory (`LoadStoreUnit`) | `hasFree` | Is there a free load or store buffer? |
-| | `issue` | Put a load/store into a buffer; read the base and store value or their tags |
-| | `executeCycle` | Address calculation, clash check, cache access, for all buffers |
+| memory (`LoadStoreUnit`) | `canIssue` | null if this load/store may issue now; otherwise why not (no free buffer, base not ready, address clash), and issue stalls *(added Dec 3)* |
+| | `hasFree` | Is there a free load or store buffer? |
+| | `issue` | Put a load/store into a buffer; compute its address; read the store value or its tag |
+| | `executeCycle` | Latency countdown and cache access, for all buffers |
 | | `loadsReadyForCdb` | Loads that finished and want the CDB |
-| | `onCdb` | Grab base registers / store values being broadcast |
+| | `onCdb` | Grab store values being broadcast |
 | | `writeFinishedStores` | Finished stores write memory and free their buffer (no CDB) |
 | | `free`, `unblockAll`, `flushBlocked` | Free a load after it wrote; unblock or flush after a branch |
 | branch (`BranchUnit`) | `hasUnresolved` | Is a branch still waiting? |
@@ -233,11 +245,11 @@ Six owners, one module each. Every owner also writes their module's report secti
 | # | Role | In one line | Starts |
 |---|---|---|---|
 | 1 | Input | Turns the `.txt` file and the user's settings into objects everyone uses | Day 1 |
-| 2 | Tomasulo core | The clock: issue, execute, write result, CDB, snapshots | Day 1 |
+| 2 | Tomasulo core | The clock: issue, execute, write result, CDB, snapshots, plus the regular-pipeline switch | Day 1 |
 | 3 | Memory | Load/store buffers, address clashes, memory, cache | Day 1 (cache + memory need nobody) |
 | 4 | Branches | Predictor, blocking, flush, Qi/value save and restore | Day 1 (predictor needs nobody) |
 | 5 | GUI | Every screen and table, cycle navigation | Day 1 (fake snapshots) |
-| 6 | Regular pipeline, tests, report | In-order mode, hand-worked test answers, report, zip | Day 1 (test programs) |
+| 6 | Tests and report | Test programs with hand-worked answers, test runner, report, zip; helps whoever is behind | Day 1 (test programs) |
 
 ## Timeline
 
@@ -247,12 +259,12 @@ Six owners, one module each. Every owner also writes their module's report secti
 | Fri Dec 4 | Person 1: parser + Config done and pushed. Person 2: stations, registers, issue. |
 | Sat Dec 5 | Person 2: execute + CDB + write. Persons 3/4: tested standalone pieces. Person 5: tables on fake snapshots. |
 | Sun Dec 6 | Person 2: core skeleton runs FP + ADDI code. Persons 3 and 4 plug in. **Evening check-in: if the core is not running, Person 1 joins Person 2.** |
-| Mon Dec 7 | Address clashes, flush + restore, cache/predictor panels, regular pipeline. |
+| Mon Dec 7 | Address clashes, flush + restore, cache/predictor panels, regular-pipeline switch (Person 2). |
 | Tue Dec 8 | Integration day: GUI on the real engine, all tests run. |
 | Wed Dec 9 | Bug fixing, final test run, report sections in, 30-minute walkthrough per module. |
 | Thu Dec 10 | Buffer. Package the `TeamXX` zip and submit before 11:59 PM. |
 
-If the core slips past Dec 6, Person 1 (lightest load after Dec 4) helps Person 2. Persons 3 and 4 never wait: they build against the function list in 1.5 and test standalone.
+If the core slips past Dec 6, Person 1 (lightest load after Dec 4) helps Person 2. From Dec 6, Person 6 also helps whichever module is behind. Persons 3 and 4 never wait: they build against the function list in 1.5 and test standalone.
 
 ## Person 1 — Input (parser + settings)
 
@@ -280,16 +292,17 @@ If the core slips past Dec 6, Person 1 (lightest load after Dec 4) helps Person 
 - [ ] Create the `Simulator` from the program and the `Config`: the stations with tags A1…, M1…, I1… in the configured numbers, both register files with their starting values, a `LoadStoreUnit` and a `BranchUnit`.
 - [ ] Fetch: a `pc` (index of the next instruction). The queue shown in the GUI is the next few instructions from `pc`. After a branch issues, `pc` is the predicted index.
 - [ ] `step`: write result, then execute, then issue (section 1.4), then return a snapshot.
-- [ ] Issue: find a free station of the right type (free from the cycle after it was released). Read each operand as a value or a `Qi` tag; set the destination's `Qi`; create a `TimingRow`; mark it blocked if a branch is waiting. Loads and stores go to the `LoadStoreUnit`; branches call the `BranchUnit`.
+- [ ] Issue: find a free station of the right type (free from the cycle after it was released). Read each operand as a value or a `Qi` tag; set the destination's `Qi`; create a `TimingRow`; mark it blocked if a branch is waiting. Loads and stores go to the `LoadStoreUnit`: call `canIssue` first and stall issue while it gives a reason (no free buffer, base not ready, address clash); branches call the `BranchUnit`.
 - [ ] Execute: start an instruction when it is not blocked, it was issued in an earlier cycle, and both operands arrived in an earlier cycle. Count down the latency. Compute the result (FP add/sub/mul/div, ADDI/SUBI). Record the start and end cycles.
 - [ ] Branch finished: ask the `BranchUnit` to resolve. Right guess: unblock everything. Wrong guess: free every blocked station and buffer, mark their rows flushed, **restore the saved Qi tags and values**, set `pc` to the correct index.
 - [ ] Write result: among finished instructions, pick the winner (branch-needed tags first, then the oldest). Broadcast to stations, registers, the `LoadStoreUnit` and the `BranchUnit`. Free the station. Record the write cycle.
 - [ ] A register takes a broadcast value only if its `Qi` equals that tag (this handles WAW).
 - [ ] Finished = `pc` past the end of the program and nothing busy.
 - [ ] A console printout of each cycle, so everyone can debug before the GUI exists.
-- [ ] Report section: the cycle order, the CDB rule, how renaming removes WAR and WAW.
+- [ ] Regular pipeline as a **switch in the same engine** (the spec's "no out-of-order" mode), reusing everything else. When it is on, two extra rules apply: an instruction may not start executing until every earlier instruction has started, and at a branch issue stops until the branch resolves (no prediction, so nothing is ever blocked or flushed). Stations, registers, cache and the GUI tables stay the same. Person 6 works out the expected in-order tables to check it.
+- [ ] Report section: the cycle order, the CDB rule, how renaming removes WAR and WAW, and the regular-pipeline switch.
 
-**Done when:** L11–12 Example 1 with the lecture latencies (and hit latency and miss penalty 0) gives exactly the lecture's table: issue 1–6; `L.D` 2…3 / 4, `L.D` 3…4 / 5, `MUL.D` 6…15 / 16, `SUB.D` 6…7 / 8, `DIV.D` 17…56 / 57, `ADD.D` 9…10 / 11.
+**Done when:** L11–12 Example 1 with the lecture latencies (load/store latency 0, hit latency 2, miss penalty 0) gives the lecture's table: issue 1–6; `L.D` 2…3 / 4, `L.D` 3…4 / 5, `MUL.D` 6…15 / 16, `SUB.D` 6…7 / 8, `DIV.D` 17…56 / 57, `ADD.D` 9…10 / 11. Use load/store latency 0 (cache time only); the two `L.D` misses run at the same time, so the lecture table holds. *(revised Dec 8)*
 
 ## Person 3 — Memory (loads, stores, cache)
 
@@ -299,15 +312,16 @@ If the core slips past Dec 6, Person 1 (lightest load after Dec 4) helps Person 
 - [ ] Cache: number of lines = cache size / block size. Each line: valid, block number, last-used cycle, a copy of the block's bytes for display. An access says hit or miss; on a miss it fills an empty line or the least recently used one. Count hits and misses.
 - [ ] Write-through + write-allocate: a store always updates memory; on a miss it also brings the block in; on a hit it updates the cached copy.
 - [ ] Load buffers L1… and store buffers S1… in the configured numbers.
-- [ ] Issue: take the base register's value or tag and the offset; stores also take the value register's value or tag; loads set the destination's `Qi`.
-- [ ] Address step: calculations **start in program order** (a buffer may start once every earlier load/store has started its calculation) and may overlap. It takes that op's latency. *(revised Dec 3)*
-- [ ] Clash check (section 1.3), using overlapping byte ranges, against earlier unfinished accesses.
-- [ ] One cache access at a time; if several are ready, the oldest goes first. Access time = hit latency, plus the miss penalty on a miss. A 0-cycle access happens at the end of the address calculation and does not occupy the cache.
+- [ ] `canIssue`: a free buffer, the base register ready, and no clash (section 1.3, overlapping byte ranges, against earlier unfinished accesses up to their write cycle). *(revised Dec 3)*
+- [ ] Issue: compute the address (offset + base); stores also take the value register's value or tag; loads set the destination's `Qi`.
+- [ ] Execute, from the cycle after issue: load/store latency + hit latency, plus the miss penalty on a miss. *(revised Dec 8)*
+- [ ] Two memory operations at once, of any kind; if several are ready, the oldest goes first. *(revised Dec 8)*
+- [ ] Starting memory: 4, 2, 3, 6, 5, 10, 7, 8, 9, 9 as doubles in bytes 0–79, little-endian IEEE-754 bytes (the evaluators check the 8 bytes of each value). *(Dec 8)*
 - [ ] Loads: after the access, read the value and wait for the CDB. Stores: need their value before accessing; at the end of the access, write memory, record the write cycle, free the buffer.
 - [ ] Alignment check: the address must be a multiple of the access size, otherwise an error event.
 - [ ] Report section: how an address splits into block number and offset (with an example using your block size), LRU, write policy, the clash rule.
 
-**Done when:** standalone checks pass (hit/miss sequences, LRU eviction, overlap detection), the two lecture L.Ds overlap (2–3 and 3–4), and the L13 loop shows a first-load miss followed by hits.
+**Done when:** standalone checks pass (hit/miss sequences, LRU eviction, overlap detection), Quiz 3 V2 is reproduced (`L.D` 1 / 2…9 / 10, clashing `S.D` 11 / 12…13 / 14), and the L13 loop shows a first-load miss followed by hits.
 
 ## Person 4 — Branches
 
@@ -335,18 +349,21 @@ If the core slips past Dec 6, Person 1 (lightest load after Dec 4) helps Person 
 - [ ] Colours: blocked rows in one colour, flushed rows greyed out, the CDB winner highlighted.
 - [ ] Errors from the parser or the settings checks shown in a message box, never a crash.
 - [ ] 3–4 hand-made fake snapshots so the GUI works before the engine does.
-- [ ] Regular-pipeline mode: show its timing table in the same timing panel.
+- [ ] Regular-pipeline mode: set the in-order switch in the `Config`; its timing table shows in the same timing panel.
 - [ ] Report section: screenshots of each panel, how to run.
 
 **Done when:** every panel shows real data on Dec 8, and a full run of the spec loop can be stepped forward and back without errors.
 
-## Person 6 — Regular pipeline, tests, report
+## Person 6 — Tests and report
 
-**Owns:** the `pipeline` package, the `tests/` folder, the report and the zip.
+**Owns:** the `tests/` folder, the test runner, the report and the zip.
 
-- [ ] Regular pipeline producing the same kind of timing table, with the same latencies and cache rules. Proposed rules (**confirm with the TA**): instructions issue and start executing in order; an instruction starts only when its source registers have been written (RAW) and the previous writer of its destination has written (WAW); one write per cycle; at a branch, fetching stops until it resolves (no prediction).
+**Load/store timing for the tests (Dec 8):** execution = load/store latency + hit latency, + miss penalty on a miss. For the lecture and quiz examples, which have no separate load/store latency, **set the load/store latency to 0** so it is just the cache time (L11–12 Example 1: latency 0, hit 2, penalty 0; Quiz 3 V2: latency 0, hit 2, penalty 6; L13 loop: latency 0, hit 1, penalty 7). With the defaults (L.D latency 2, hit 1, penalty 10) a miss takes 13 cycles and a hit 3. Two loads/stores can execute at once; a third waits. Memory starts with 4, 2, 3, 6, 5, 10, 7, 8, 9, 9 as doubles in bytes 0–79.
+
 - [ ] Write the test programs in Part 3, each with a hand-worked expected table (issue / execute start…end / write) following section 1.4.
 - [ ] A test runner that runs every test through the simulator without the GUI and compares with the expected answers; prints PASS/FAIL and the differences.
+- [ ] Work out by hand the expected regular-pipeline tables for tests 1, 5 and 6, and check Person 2's in-order switch against them.
+- [ ] From Dec 6: help whichever module is behind (most likely the core or the memory module).
 - [ ] From Dec 8: run all tests after every fix, and report mismatches to the owner.
 - [ ] Report: introduction, design decisions, timing rules, code structure, test chapter with expected vs actual and screenshots, work split. Collect each owner's section by Dec 9.
 - [ ] Package `TeamXX.zip`: source, report, names/IDs/tutorials text file. Submit on Dec 10.
@@ -357,9 +374,14 @@ If the core slips past Dec 6, Person 1 (lightest load after Dec 4) helps Person 
 
 Settle these this week; until then, build to the rules above.
 
-1. **Load/store timing (ask the TA).** We use own latency + hit latency (+ miss penalty). If the TA expects only one of these, every load in every test changes.
-2. **Meaning of "regular pipeline" (ask the TA).** Our proposal is in-order issue/start with RAW/WAW waits. The TA may mean the classic 5-stage IF/ID/EX/MEM/WB pipeline instead.
-3. **Workload (team decision).** Person 6 carries the pipeline, all hand-worked tests, the runner, the report and the zip. Proposal: after the parser is done on Dec 4, Person 1 takes the regular pipeline (or half the hand-worked tests).
+1. **Load/store timing. Settled Dec 8** by the project clarification: load/store latency + hit latency (+ miss penalty); load/store latency 0 for the lecture examples; two memory operations at once, so Example 1 matches the lecture. Hit latency must be at least 1; only the load/store latency may be 0.
+2. **Meaning of "regular pipeline" (ask the TA).** Our proposal is the in-order switch in 1.3. The TA may mean the classic 5-stage IF/ID/EX/MEM/WB pipeline instead.
+3. **Start order in regular-pipeline mode (Persons 2, 3 and 6).** Person 6 needs both answers before working out the Test 13 tables.
+   - May two instructions start in the same cycle, or must the earlier one have started in an earlier cycle? In the lecture example, `MUL.D` and `SUB.D` both get their operand at 5: `SUB.D` starts at 6 if allowed, at 7 if not.
+   - When does a load or store count as started? **Decided (Person 3):** when its cache access starts (the address itself is computed at issue).
+4. **How the in-order switch reaches the other modules.** Persons 2 and 3: how load/store buffers follow the start rule. Persons 2 and 4: how a branch resolves with no prediction.
+
+Items 3 and 4 are also marked `DISCUSS` in the code and test files. Delete the comment once the team decides.
 
 ---
 
@@ -383,7 +405,7 @@ Each test is a `.txt` program plus a hand-worked expected table. The simulator m
 | 10 | Branch waiting on a load that misses | Long blocked period, Qi restore on mispredict | 4 | 1 |
 | 11 | Forward branch over an if-block, taken and not taken | Counter changes, flush both ways | 4 | 2 |
 | 12 | Bad input file | Clear errors, no crash | 1 | 2 |
-| 13 | Tests 1, 5, 6 in regular pipeline mode | In-order mode, Tomasulo speed-up | 6 | 2 |
+| 13 | Tests 1, 5, 6 in regular pipeline mode | In-order switch, Tomasulo speed-up | 2 | 2 |
 | 14 | Pre-branch instruction writes **during** the branch wait, a blocked instruction writes the same register, then the branch mispredicts | Restore brings back the pre-branch **value** (see 1.3) | 4 | 1 |
 
 ## 3.2 Report outline
@@ -392,7 +414,7 @@ Each test is a `.txt` program plus a hand-worked expected table. The simulator m
 2. Design decisions and why (section 1.3)
 3. Timing rules (section 1.4)
 4. Code structure: packages, classes, `step()` and snapshots
-5. Modules: Input; Core; Memory with the addressing strategy; Branches with our flush approach; GUI; Regular pipeline
+5. Modules: Input; Core (including the regular-pipeline switch); Memory with the addressing strategy; Branches with our flush approach; GUI
 6. Test cases: program, expected vs actual, screenshots
 7. Work split
 
