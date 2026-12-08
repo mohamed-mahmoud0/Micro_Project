@@ -20,7 +20,6 @@ import model.TimingRow;
 /** The Tomasulo engine. It never touches the GUI. Owner: Person 2.
  *
  *  TODO
- *  - right guess: unblock; wrong guess: flush, restore registers, set pc
  *  - config.inOrder (regular pipeline): an instruction may not start until every earlier one has
  *    started, and issue stops at a branch until it resolves (no prediction, no flush)
  *
@@ -53,7 +52,8 @@ public class Simulator {
     private final List<String> events = new ArrayList<>();      // messages for this cycle
     private String cdbTag;           // what went on the CDB this cycle (null = nothing)
     private double cdbValue;
-    private ReservationStation waitingBranch;   // the unresolved branch, or null (set in step 7)
+    private ReservationStation waitingBranch;   // the unresolved branch, or null
+    private boolean flushedThisCycle;           // a wrong guess was found: no issue until next cycle
 
     public Simulator(List<Instruction> program, Config config) {
         this.program = program;
@@ -98,6 +98,7 @@ public class Simulator {
         events.clear();
         cdbTag = null;
         cdbValue = 0;
+        flushedThisCycle = false;
 
         writeResult();
         execute();
@@ -197,6 +198,9 @@ public class Simulator {
 
         // Store buffers waiting for the value they will store
         loadStoreUnit.onCdb(tag, value, cycle);
+
+        // The saved register copy of the waiting branch (Person 4): so a restore never loses this value
+        if (waitingBranch != null) branchUnit.onCdb(tag, value);
     }
 
     private void takeIfMine(Register register, String tag, double value) {
@@ -228,11 +232,13 @@ public class Simulator {
      * Execute: every busy station that is ready starts, and every running one counts down one cycle.
      * Each station has its own functional unit, so any number can run at the same time.
      * Loads and stores run their cache access in Person 3's LoadStoreUnit.
-     * A finished branch is resolved in step 7.
+     * A branch that finishes is resolved at the END of execute, so the instructions it unblocks
+     * cannot also start in this cycle (they act from the next one).
      */
     private void execute() {
         loadStoreUnit.executeCycle(cycle);                  // start / count down every cache access
 
+        ReservationStation finishedBranch = null;
         for (ReservationStation station : stations) {
             if (!station.busy || station.done) continue;       // empty, or finished and waiting for the CDB
 
@@ -252,8 +258,48 @@ public class Simulator {
                 station.row.execEnd = cycle;
                 events.add("Finished " + station.row.instruction.text + " in " + station.tag
                         + " = " + station.result);
+                if (station.op.isBranch()) finishedBranch = station;
             }
         }
+
+        if (finishedBranch != null) resolveBranch(finishedBranch);   // after executeCycle, as Person 3 needs
+    }
+
+    /**
+     * The branch has its real outcome. Person 4's BranchUnit updates the predictor and says whether
+     * the guess was right; on a wrong guess it has already restored the saved Qi tags and values.
+     *  - right guess: everything blocked may start from the next cycle
+     *  - wrong guess: everything blocked is thrown away (it never executed, so nothing to undo),
+     *    and fetching restarts at the correct line in the next cycle
+     */
+    private void resolveBranch(ReservationStation branch) {
+        String text = branch.row.instruction.text;
+        String outcome = branch.result == 1 ? "taken" : "not taken";
+        int correctIndex = branchUnit.resolve(branch, registers);   // -1 = the guess was right
+
+        if (correctIndex == -1) {
+            for (ReservationStation station : stations) {
+                if (station.busy) station.blocked = false;
+            }
+            loadStoreUnit.unblockAll();
+            events.add(text + " was " + outcome + ": guess right, blocked instructions may start next cycle");
+        } else {
+            for (ReservationStation station : stations) {
+                if (station.busy && station.blocked) {
+                    station.row.flushed = true;
+                    events.add("Flushed " + station.row.instruction.text + " from " + station.tag);
+                    freeStation(station);
+                }
+            }
+            loadStoreUnit.flushBlocked();
+            pc = correctIndex;
+            flushedThisCycle = true;
+            events.add(text + " was " + outcome + ": guess WRONG, registers restored, fetch restarts at instruction "
+                    + (correctIndex + 1) + " next cycle");
+        }
+
+        freeStation(branch);            // a branch writes nothing, so it leaves as soon as it resolves
+        waitingBranch = null;
     }
 
     /**
@@ -279,8 +325,15 @@ public class Simulator {
      */
     private void issue() {
         if (pc >= program.size()) return;               // nothing left to issue
+        if (flushedThisCycle) return;                   // wrong guess this cycle: refetch from next cycle
         Instruction ins = program.get(pc);
-        boolean blocked = waitingBranch != null;        // issued behind an unresolved branch (step 7)
+        boolean blocked = waitingBranch != null;        // issued behind an unresolved branch: may not start
+
+        // Only one unresolved branch at a time: a second one waits (and so does everything behind it)
+        if (ins.op.isBranch() && waitingBranch != null) {
+            events.add("Stall: " + ins.text + " waits, " + waitingBranch.tag + " is still unresolved");
+            return;
+        }
 
         // Loads and stores go to Person 3's buffers
         if (ins.op.isLoad() || ins.op.isStore()) {
@@ -338,8 +391,15 @@ public class Simulator {
         station.row.issue = cycle;
         events.add("Issued " + ins.text + " into " + station.tag);
 
-        // Branches: until step 7 connects Person 4's predictor, fetch just continues with the next line
-        pc++;
+        if (ins.op.isBranch()) {
+            // Person 4: predict, save every Qi tag and value, and say where to fetch next
+            pc = branchUnit.onIssue(ins, station, registers);
+            waitingBranch = station;
+            events.add("Predicted " + ins.text + " " + (pc == ins.targetIndex ? "taken" : "not taken")
+                    + ", fetching instruction " + (pc + 1) + "; what follows is blocked until it resolves");
+        } else {
+            pc++;
+        }
     }
 
     /** A free station of this type that may take a new instruction this cycle, or null. */
@@ -389,7 +449,11 @@ public class Simulator {
         int end = Math.min(pc + QUEUE_LENGTH, program.size());
         for (int i = pc; i < end; i++) s.queue.add(program.get(i));
 
-        // s.predictor: filled in step 7, once Person 4's BranchUnit is in main
+        try {
+            s.predictor = branchUnit.table();
+        } catch (UnsupportedOperationException notMergedYet) {
+            // main still has the stub BranchUnit: remove this try once Person 4's branch is merged
+        }
 
         s.events.addAll(events);
         s.events.addAll(loadStoreUnit.drainEvents());
