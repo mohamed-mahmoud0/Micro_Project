@@ -1,0 +1,45 @@
+Initial table:
+[2, 2, 2, 2, 2, 2, 2, 2]
+Prediction:
+true
+Updated table:
+[2, 2, 2, 2, 2, 2, 2, 3]
+
+Test 1: Upper saturation
+[2, 2, 2, 2, 2, 2, 2, 3]
+
+Test 2: Lower saturation
+[2, 2, 2, 2, 2, 2, 2, 0]
+false
+
+Test 3: Loop prediction
+Iteration: 1
+Prediction: true
+Actual: true
+Counter: 3
+Iteration: 2
+Prediction: true
+Actual: true
+Counter: 3
+Iteration: 3
+Prediction: true
+Actual: true
+Counter: 3
+Iteration: 4
+Prediction: true
+Actual: false
+Counter: 2
+Correct: 3
+Incorrect: 1
+
+Test 4: Aliasing
+false
+false
+false
+[1, 2, 2, 2, 2, 2, 2, 2]
+
+Test 5: Defensive copying
+Modified copy:
+[0, 2, 2, 2, 2, 2, 2, 2]
+Original table:
+[2, 2, 2, 2, 2, 2, 2, 2]

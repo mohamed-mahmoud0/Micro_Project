@@ -7,6 +7,8 @@ import model.OpType;
 import model.Register;
 import model.RegisterFile;
 import model.ReservationStation;
+import java.util.ArrayList;
+import java.util.List;
 
     public class BranchUnit {
     private final BranchPredictor predictor = new BranchPredictor();
@@ -19,6 +21,8 @@ import model.ReservationStation;
     private boolean predictedTaken = false;
 
     private RegisterFile savedRegisters = null;
+
+    private final List<String> events = new ArrayList<>();
     
     public boolean hasUnresolved() {
         return unresolved;
@@ -33,6 +37,11 @@ import model.ReservationStation;
         currentBranch = branch;
         branchStation = station;
         predictedTaken = predictor.predict(branch.address);
+        // TODO Integration (Person 2):
+    // Verify that save() creates a deep copy of both register files,
+    // including every register's value and Qi tag.
+    // The saved registers must not share Register objects with the live file.
+        savedRegisters = registers.save();
         savedRegisters = registers.save();
         unresolved = true;
         
@@ -44,6 +53,10 @@ import model.ReservationStation;
     }
 
     public boolean issueIsBlocked() {
+        // TODO Integration (Persons 2 and 3):
+        // Block only instructions issued AFTER the unresolved branch.
+        // Never block the branch itself or older instructions.
+        // Blocked instructions must not execute or access the cache.
          return unresolved;
     }
 
@@ -51,7 +64,11 @@ import model.ReservationStation;
         if (!unresolved) {
           return;
         }
-     for (int i = 0; i < savedRegisters.integer.length; i++) {
+        // TODO Integration (Person 2):
+        // Call onCdb() for every successful CDB broadcast,
+        // even if no live register has a matching Qi.
+        // All registers in the saved checkpoint must be initialized.
+        for (int i = 0; i < savedRegisters.integer.length; i++) {
         Register register = savedRegisters.integer[i];
 
         if (tag.equals(register.qi)) {
@@ -59,7 +76,10 @@ import model.ReservationStation;
             register.qi = null;
         }
     }
-
+    // TODO Integration (Person 2):
+    // Call onCdb() for every successful CDB broadcast,
+    // even if no live register has a matching Qi.
+    // All registers in the saved checkpoint must be initialized.
     for (int i = 0; i < savedRegisters.fp.length; i++) {
     Register register = savedRegisters.fp[i];
 
@@ -71,6 +91,10 @@ import model.ReservationStation;
     }
     
     public Set<String> neededTags() {
+        // TODO Integration (Person 2):
+        // Use these tags when selecting the CDB winner.
+        // branchStation must reference the live station,
+        // so its Qj and Qk reflect the latest CDB updates.
         Set<String> tags = new HashSet<>();
         if (!unresolved) {
           return tags;
@@ -114,6 +138,11 @@ import model.ReservationStation;
         predictor.update(currentBranch.address, actualTaken);
         int nextIndex = -1;
         if (predictedTaken != actualTaken) {
+            // TODO Integration (Person 2):
+            // Verify that restore() restores both register values and Qi tags.
+            // BranchUnit handles register restoration.
+            // The core must not restore the registers a second time.
+            // The core must flush all blocked stations and buffers.
            registers.restore(savedRegisters);
            if (actualTaken) {
              nextIndex = currentBranch.targetIndex;
@@ -127,6 +156,13 @@ import model.ReservationStation;
         branchStation = null;
         predictedTaken = false;
         savedRegisters = null;
+        
+        // TODO Integration (Persons 2 and 3):
+        // If nextIndex == -1, unblock the predicted-path instructions.
+        // Otherwise, flush blocked stations and buffers,
+        // mark their timing rows as flushed and redirect the PC.
+        // Unblocked execution and corrected-path issue start next cycle.
+
 
         return nextIndex;
     }

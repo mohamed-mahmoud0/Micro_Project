@@ -1,0 +1,70 @@
+
+Test 1: Initial state
+PASS: No unresolved branch
+PASS: Instructions are not blocked
+PASS: No needed tags
+PASS: Eight counters initialized correctly
+
+Test 2: Branch issue
+PASS: Predicted target index is 2
+PASS: Branch is unresolved
+PASS: Younger instructions are blocked
+PASS: Branch itself is not blocked
+
+Test 3: Second branch
+PASS: Second unresolved branch rejected
+
+Test 4: Needed tags
+PASS: Both dependencies returned
+PASS: Duplicate tags removed
+PASS: No tags when operands are ready
+
+Test 5: Correct prediction
+PASS: Correct prediction returns -1
+PASS: Live register tags preserved
+PASS: Predictor increased to 3
+PASS: Branch state cleared
+PASS: New instructions no longer blocked
+
+Test 6: Wrong taken prediction
+PASS: Redirected to sequential index 8
+PASS: Wrong-path Qi removed
+PASS: Original value restored
+PASS: Predictor decreased to 1
+
+Test 7: Wrong not-taken prediction
+PASS: Predicts not taken after training
+PASS: Redirected to target index 2
+PASS: Predictor increased back to 2
+
+Test 8: BEQ resolution
+PASS: Equal BEQ operands mean taken
+PASS: Predictor increased to 3
+
+Test 9: Integer CDB recovery
+PASS: Checkpoint update does not change live Qi
+PASS: Checkpoint update does not change live value
+PASS: Misprediction detected
+PASS: Older broadcast value preserved
+PASS: Completed producer tag cleared
+
+Test 10: FP CDB recovery
+PASS: FP broadcast value preserved
+PASS: FP dependency tag cleared
+
+Test 11: Correct not-taken prediction
+PASS: Predicted sequential index
+PASS: Correct not-taken returns -1
+PASS: Predictor decreased to 0
+
+Test 12: Final state
+PASS: No unresolved branch
+PASS: No blocked issue state
+PASS: No remaining dependency tags
+PASS: CDB call without unresolved branch is safe
+
+-------------------------
+Passed: 40
+Failed: 0
+-------------------------
+ALL TESTS PASSED
