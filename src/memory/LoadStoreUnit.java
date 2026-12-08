@@ -36,16 +36,18 @@ import model.TimingRow;
  *           their byte ranges overlap. "Unfinished" lasts up to and including the earlier
  *           access's write cycle, so the stalled instruction issues the cycle after
  *           (Quiz 3 V2: L.D writes at 10, the clashing S.D issues at 11).
- *   Execute Executing a load/store IS its cache access: hit latency on a hit, hit latency +
- *           miss penalty on a miss (the load/store latency setting is not used). It starts
- *           no earlier than the cycle after issue, never while blocked by a branch, and only
- *           when a cache slot is free. Hit or miss is decided, and the cache updated, when
- *           the access starts. (A 0-cycle access starts and ends in the same cycle; whether
- *           hit latency 0 is allowed at all is still open.)
- *   Cache   Hit-under-miss: at most one miss and one hit in progress at a time; a hit may run
- *           while a miss is being served, a second miss waits. An access to the block that
- *           the current miss is still bringing in waits for that miss to finish. When several
- *           buffers are ready, the oldest goes first. A store also needs its value first.
+ *   Execute Execution time = the op's load/store latency + hit latency, + miss penalty on a
+ *           miss (project clarification 3.6: a miss includes both hit latency and penalty).
+ *           For the lecture/quiz examples set the load/store latency to 0, so it is just the
+ *           cache time. It starts no earlier than the cycle after issue, never while blocked
+ *           by a branch, and only when one of the 2 memory ports is free. Hit or miss is
+ *           decided, and the cache updated, when execution starts. (A 0-cycle execution
+ *           starts and ends in the same cycle.)
+ *   Ports   Project clarification 2.2: two memory operations may execute at the same time,
+ *           of any kind (two misses, two hits, or one of each); a third waits for a port.
+ *           We may assume the two touch different cache blocks, so there is no rule for two
+ *           accesses to the same block. When several buffers are ready, the oldest goes
+ *           first. A store also needs its value first.
  *   Finish  A load writes on the CDB like any result. A store writes memory in the
  *           write-result step of the next cycle, records that as its write cycle, and frees
  *           its buffer (no CDB).
@@ -83,9 +85,9 @@ public class LoadStoreUnit {
     private final List<Retiring> retiring = new ArrayList<>();
     private final List<String> events = new ArrayList<>();
     private long nextSeq = 0;
-    private int missBusyUntil = 0;   // last cycle of the miss in progress (0 = none)
-    private int missBlock = -1;      // block that miss is bringing in
-    private int hitBusyUntil = 0;    // last cycle of the hit in progress (0 = none)
+    /** Memory operations that may execute at the same time (project clarification 2.2). */
+    public static final int PORTS = 2;
+    private final int[] portBusyUntil = new int[PORTS];  // last cycle each port is in use (0 = free)
     private int currentCycle = 0;    // cycle of the last executeCycle call
 
     public LoadStoreUnit(Config config, ByteMemory memory, Cache cache) {
@@ -287,16 +289,12 @@ public class LoadStoreUnit {
         b.waitReason = null;
         b.row.execStart = cycle;
         b.hit = cache.access(b.address, cycle);
-        int time = accessTime(b.hit);
-        int lastCycle = cycle + Math.max(time, 1) - 1;
-        if (b.hit) {
-            hitBusyUntil = lastCycle;
-        } else {
-            missBusyUntil = lastCycle;
-            missBlock = cache.blockNumber(b.address);
-        }
+        int time = executionTime(b.op, b.hit);
+        portBusyUntil[freePort(cycle)] = cycle + Math.max(time, 1) - 1;
         events.add(b.tag + ": cache " + (b.hit ? "hit" : "miss") + " on block "
-                + cache.blockNumber(b.address) + " (address " + b.address + "), " + time + " cycle(s)");
+                + cache.blockNumber(b.address) + " (address " + b.address + "), " + time
+                + " cycle(s) = latency " + latencyOf(b.op) + " + hit " + config.hitLatency
+                + (b.hit ? "" : " + penalty " + config.missPenalty));
         if (time == 0) {
             finishAccess(b, cycle);
         } else {
@@ -312,14 +310,14 @@ public class LoadStoreUnit {
             if (b.storeTag != null) return "waiting for value from " + b.storeTag;
             if (b.storeCycle >= cycle) return "value arrived this cycle";
         }
-        int block = cache.blockNumber(b.address);
-        if (missBusyUntil >= cycle && block == missBlock) {
-            return "block " + block + " is still being brought in by a miss";
-        }
-        boolean hit = cache.contains(b.address);
-        if (hit && hitBusyUntil >= cycle) return "cache busy with another hit";
-        if (!hit && missBusyUntil >= cycle) return "cache busy with another miss";
+        if (freePort(cycle) < 0) return "both memory ports busy";
         return null;
+    }
+
+    /** A port that is free in this cycle, or -1. */
+    private int freePort(int cycle) {
+        for (int p = 0; p < PORTS; p++) if (portBusyUntil[p] < cycle) return p;
+        return -1;
     }
 
     private void finishAccess(LoadStoreBuffer b, int cycle) {
@@ -333,8 +331,13 @@ public class LoadStoreUnit {
         }
     }
 
-    private int accessTime(boolean hit) {
-        return hit ? config.hitLatency : config.hitLatency + config.missPenalty;
+    /** Load/store latency + hit latency, + miss penalty on a miss. */
+    private int executionTime(OpType op, boolean hit) {
+        return latencyOf(op) + config.hitLatency + (hit ? 0 : config.missPenalty);
+    }
+
+    private int latencyOf(OpType op) {
+        return config.latency.getOrDefault(op, 0);
     }
 
     /** True if byte ranges [a, a+aSize) and [b, b+bSize) share at least one byte. */
