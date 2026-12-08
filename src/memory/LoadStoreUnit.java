@@ -41,8 +41,8 @@ import model.TimingRow;
  *           For the lecture/quiz examples set the load/store latency to 0, so it is just the
  *           cache time. It starts no earlier than the cycle after issue, never while blocked
  *           by a branch, and only when one of the 2 memory ports is free. Hit or miss is
- *           decided, and the cache updated, when execution starts. (A 0-cycle execution
- *           starts and ends in the same cycle.)
+ *           decided, and the cache updated, when execution starts. (Hit latency is at
+ *           least 1, so execution always takes at least 1 cycle.)
  *   Ports   Project clarification 2.2: two memory operations may execute at the same time,
  *           of any kind (two misses, two hits, or one of each); a third waits for a port.
  *           We may assume the two touch different cache blocks, so there is no rule for two

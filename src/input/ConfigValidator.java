@@ -36,9 +36,10 @@ public class ConfigValidator {
             }
         }
 
-        // Cache timing: 0 is allowed (the lecture examples use 0)
-        if (config.hitLatency < 0) {
-            problems.add("cache hit latency cannot be negative");
+        // Cache timing: a hit takes at least 1 cycle; the miss penalty may be 0
+        // (for cache time only, set the load/store latency to 0 instead)
+        if (config.hitLatency < 1) {
+            problems.add("cache hit latency must be at least 1");
         }
         if (config.missPenalty < 0) {
             problems.add("cache miss penalty cannot be negative");

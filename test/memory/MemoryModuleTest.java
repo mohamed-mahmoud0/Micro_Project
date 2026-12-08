@@ -47,6 +47,7 @@ public class MemoryModuleTest {
         run("timing: latency + hit (+ penalty) with default settings", MemoryModuleTest::latencyPlusCache);
         run("timing: miss, then same block while it is fetched", MemoryModuleTest::missThenHit);
         run("ports: two misses at once, a third access waits", MemoryModuleTest::twoPorts);
+        run("settings: load/store latency 0 ok, hit latency 0 rejected", MemoryModuleTest::latencyLimits);
         run("quiz 3 V2: S.D clashing with L.D issues at 11", MemoryModuleTest::quiz3v2);
         run("clash: store -> load same address (RAW)", MemoryModuleTest::storeThenLoad);
         run("clash: load -> store same address (WAR)", MemoryModuleTest::loadThenStore);
@@ -428,6 +429,14 @@ public class MemoryModuleTest {
         Instruction st = new Instruction(1, OpType.S_D, null, "R0", "F2", 0, null, -1, "S.D F2, 0(R0)");
         check("flushed load no longer clashes", null, d.lsu.canIssue(st, d.regs, 4));
         // Restoring F0's Qi and value is the branch module's job, not memory's.
+    }
+
+    static void latencyLimits() {
+        input.ConfigValidator v = new input.ConfigValidator();
+        check("load/store latency 0 accepted", true, v.check(cacheOnly()).isEmpty());
+        Config bad = cacheOnly();
+        bad.hitLatency = 0;
+        check("hit latency 0 rejected", List.of("cache hit latency must be at least 1"), v.check(bad));
     }
 
     static void unalignedAtIssue() {
