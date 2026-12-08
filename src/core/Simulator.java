@@ -10,6 +10,7 @@ import memory.LoadStoreUnit;
 import model.Config;
 import model.CycleSnapshot;
 import model.Instruction;
+import model.LoadStoreBuffer;
 import model.Register;
 import model.RegisterFile;
 import model.ReservationStation;
@@ -19,7 +20,6 @@ import model.TimingRow;
 /** The Tomasulo engine. It never touches the GUI. Owner: Person 2.
  *
  *  TODO
- *  - loads and stores: executeCycle, finished loads join the CDB race, stores write memory (step 6)
  *  - right guess: unblock; wrong guess: flush, restore registers, set pc
  *  - config.inOrder (regular pipeline): an instruction may not start until every earlier one has
  *    started, and issue stops at a branch until it resolves (no prediction, no flush)
@@ -106,46 +106,62 @@ public class Simulator {
         return snapshot();
     }
 
+    /** One finished instruction that wants the CDB: from a station, or from a load buffer (station == null). */
+    private record Finished(String tag, double value, TimingRow row, ReservationStation station) { }
+
     /**
-     * Write result: of the finished instructions, ONE wins the CDB and broadcasts (tag, value).
-     * Everyone waiting for that tag takes the value, and the winner's station is freed.
-     * Losers keep their result and try again next cycle. Branches never use the CDB (step 7).
-     * Finished loads join the race in step 6.
+     * Write result:
+     *  1. Stores whose access ended write memory (they never use the CDB).
+     *  2. Of the finished stations and loads, ONE wins the CDB and broadcasts (tag, value).
+     *     Everyone waiting for that tag takes the value, and the winner's station or buffer is freed.
+     *     Losers keep their result and try again next cycle. Branches never use the CDB (step 7).
      */
     private void writeResult() {
-        // 1. Who wants the CDB: finished, not a branch, execution ended in an earlier cycle
-        ReservationStation winner = null;
-        List<ReservationStation> candidates = new ArrayList<>();
+        // 1. Stores: write memory, record the write cycle, free the buffer (Person 3)
+        loadStoreUnit.writeFinishedStores(cycle);
+
+        // 2. Who wants the CDB: finished in an earlier cycle, not a branch
+        List<Finished> candidates = new ArrayList<>();
         for (ReservationStation station : stations) {
             if (station.busy && station.done && !station.op.isBranch() && station.row.execEnd < cycle) {
-                candidates.add(station);
-                if (winner == null || winsOver(station, winner)) winner = station;
+                candidates.add(new Finished(station.tag, station.result, station.row, station));
             }
         }
-        if (winner == null) return;                     // nobody: the CDB stays empty this cycle
+        for (LoadStoreBuffer load : loadStoreUnit.loadsReadyForCdb(cycle)) {
+            candidates.add(new Finished(load.tag, load.result, load.row, null));
+        }
+        if (candidates.isEmpty()) return;               // nobody: the CDB stays empty this cycle
 
-        for (ReservationStation loser : candidates) {
+        Finished winner = candidates.get(0);
+        for (Finished c : candidates) {
+            if (winsOver(c, winner)) winner = c;
+        }
+        for (Finished loser : candidates) {
             if (loser != winner) {
-                events.add(loser.tag + " lost the CDB to " + winner.tag + ", tries again next cycle");
+                events.add(loser.tag() + " lost the CDB to " + winner.tag() + ", tries again next cycle");
             }
         }
 
-        // 2. Broadcast, record the write cycle, free the station
-        broadcast(winner.tag, winner.result);
-        winner.row.write = cycle;
-        events.add(winner.tag + " wrote " + winner.result + " on the CDB (" + winner.row.instruction.text + ")");
-        freeStation(winner);
+        // 3. Broadcast, record the write cycle, free the station or load buffer
+        broadcast(winner.tag(), winner.value());
+        winner.row().write = cycle;
+        events.add(winner.tag() + " wrote " + winner.value() + " on the CDB (" + winner.row().instruction.text + ")");
+        if (winner.station() != null) {
+            freeStation(winner.station());
+        } else {
+            loadStoreUnit.free(winner.tag(), cycle);
+        }
     }
 
     /**
      * CDB priority: 1) a result the waiting branch needs, 2) otherwise the oldest (earliest issue).
      * True if a should win over b.
      */
-    private boolean winsOver(ReservationStation a, ReservationStation b) {
-        boolean aNeeded = branchNeeds(a.tag);
-        boolean bNeeded = branchNeeds(b.tag);
+    private boolean winsOver(Finished a, Finished b) {
+        boolean aNeeded = branchNeeds(a.tag());
+        boolean bNeeded = branchNeeds(b.tag());
         if (aNeeded != bNeeded) return aNeeded;
-        return a.row.issue < b.row.issue;
+        return a.row().issue < b.row().issue;
     }
 
     /** Is the unresolved branch waiting for this tag? (waitingBranch is set in step 7) */
@@ -211,9 +227,12 @@ public class Simulator {
     /**
      * Execute: every busy station that is ready starts, and every running one counts down one cycle.
      * Each station has its own functional unit, so any number can run at the same time.
-     * Loads and stores are connected in step 6; a finished branch is resolved in step 7.
+     * Loads and stores run their cache access in Person 3's LoadStoreUnit.
+     * A finished branch is resolved in step 7.
      */
     private void execute() {
+        loadStoreUnit.executeCycle(cycle);                  // start / count down every cache access
+
         for (ReservationStation station : stations) {
             if (!station.busy || station.done) continue;       // empty, or finished and waiting for the CDB
 
