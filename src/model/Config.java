@@ -51,6 +51,11 @@ public class Config {
         c.missPenalty = 10;
         c.memorySize = 65536;
 
+        // Project clarification 4.1: bytes 0..79 hold these 10 doubles, 8 bytes each
+        // (0-7 = 4.00, 8-15 = 2.00, ..., 72-79 = 9.00). Values the user enters override them.
+        double[] start = {4.00, 2.00, 3.00, 6.00, 5.00, 10.00, 7.00, 8.00, 9.00, 9.00};
+        for (int i = 0; i < start.length; i++) c.startMemory.put(i * 8, start[i]);
+
         return c;
     }
 }

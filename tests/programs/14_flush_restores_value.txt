@@ -1,3 +1,12 @@
+
 ; Test 14: Pre-branch write during the wait, then a mispredict
-; Owner: Person 4   Priority: 1
-; TODO write the program
+; Owner: Person 4
+; Priority: 1
+; Tests preservation of older results during checkpoint recovery.
+; Starting values: samples/spec_loop_values.txt
+
+MUL.D F2, F4, F6
+LW R1, 0(R0)
+BNE R1, R1, TARGET
+ADD.D F8, F2, F6
+TARGET: ADD.D F2, F0, F0

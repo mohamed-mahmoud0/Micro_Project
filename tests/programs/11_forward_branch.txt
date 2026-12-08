@@ -1,3 +1,16 @@
-; Test 11: Forward branch over an if-block, taken and not taken
-; Owner: Person 4   Priority: 2
-; TODO write the program
+
+; Test 11: Forward branches
+; Owner: Person 4
+; Priority: 2
+; Tests taken and not-taken forward branches.
+
+ADDI R1, R0, #5
+ADDI R2, R0, #5
+BEQ R1, R2, SKIP
+ADDI R3, R0, #100
+
+SKIP: ADDI R4, R0, #10
+BNE R1, R2, END
+ADDI R5, R0, #20
+
+END: ADDI R6, R0, #30
