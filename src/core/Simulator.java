@@ -19,7 +19,7 @@ import model.TimingRow;
 /** The Tomasulo engine. It never touches the GUI. Owner: Person 2.
  *
  *  TODO
- *  - CDB choice: tags a waiting branch needs first, then the oldest instruction
+ *  - loads and stores: executeCycle, finished loads join the CDB race, stores write memory (step 6)
  *  - right guess: unblock; wrong guess: flush, restore registers, set pc
  *  - config.inOrder (regular pipeline): an instruction may not start until every earlier one has
  *    started, and issue stops at a branch until it resolves (no prediction, no flush)
@@ -106,8 +106,106 @@ public class Simulator {
         return snapshot();
     }
 
-    /** Write result: one finished instruction puts its result on the CDB. (Step 5) */
+    /**
+     * Write result: of the finished instructions, ONE wins the CDB and broadcasts (tag, value).
+     * Everyone waiting for that tag takes the value, and the winner's station is freed.
+     * Losers keep their result and try again next cycle. Branches never use the CDB (step 7).
+     * Finished loads join the race in step 6.
+     */
     private void writeResult() {
+        // 1. Who wants the CDB: finished, not a branch, execution ended in an earlier cycle
+        ReservationStation winner = null;
+        List<ReservationStation> candidates = new ArrayList<>();
+        for (ReservationStation station : stations) {
+            if (station.busy && station.done && !station.op.isBranch() && station.row.execEnd < cycle) {
+                candidates.add(station);
+                if (winner == null || winsOver(station, winner)) winner = station;
+            }
+        }
+        if (winner == null) return;                     // nobody: the CDB stays empty this cycle
+
+        for (ReservationStation loser : candidates) {
+            if (loser != winner) {
+                events.add(loser.tag + " lost the CDB to " + winner.tag + ", tries again next cycle");
+            }
+        }
+
+        // 2. Broadcast, record the write cycle, free the station
+        broadcast(winner.tag, winner.result);
+        winner.row.write = cycle;
+        events.add(winner.tag + " wrote " + winner.result + " on the CDB (" + winner.row.instruction.text + ")");
+        freeStation(winner);
+    }
+
+    /**
+     * CDB priority: 1) a result the waiting branch needs, 2) otherwise the oldest (earliest issue).
+     * True if a should win over b.
+     */
+    private boolean winsOver(ReservationStation a, ReservationStation b) {
+        boolean aNeeded = branchNeeds(a.tag);
+        boolean bNeeded = branchNeeds(b.tag);
+        if (aNeeded != bNeeded) return aNeeded;
+        return a.row.issue < b.row.issue;
+    }
+
+    /** Is the unresolved branch waiting for this tag? (waitingBranch is set in step 7) */
+    private boolean branchNeeds(String tag) {
+        return waitingBranch != null && (tag.equals(waitingBranch.qj) || tag.equals(waitingBranch.qk));
+    }
+
+    /** Puts (tag, value) on the CDB: every station, register and store buffer waiting for tag takes it. */
+    private void broadcast(String tag, double value) {
+        cdbTag = tag;
+        cdbValue = value;
+
+        // Stations: take the value, clear the tag, remember when it arrived (usable from next cycle)
+        for (ReservationStation station : stations) {
+            if (!station.busy) continue;
+            if (tag.equals(station.qj)) {
+                station.vj = value;
+                station.qj = null;
+                station.vjCycle = cycle;
+            }
+            if (tag.equals(station.qk)) {
+                station.vk = value;
+                station.qk = null;
+                station.vkCycle = cycle;
+            }
+        }
+
+        // Registers: only if this tag is still the NEWEST writer (Qi == tag). This is what handles WAW.
+        for (int i = 0; i < 32; i++) {
+            takeIfMine(registers.fp[i], tag, value);
+            takeIfMine(registers.integer[i], tag, value);
+        }
+
+        // Store buffers waiting for the value they will store
+        loadStoreUnit.onCdb(tag, value, cycle);
+    }
+
+    private void takeIfMine(Register register, String tag, double value) {
+        if (tag.equals(register.qi)) {
+            register.value = value;
+            register.qi = null;
+        }
+    }
+
+    /** Empties a station. It may take a new instruction from the next cycle. */
+    private void freeStation(ReservationStation station) {
+        station.busy = false;
+        station.op = null;
+        station.vj = 0;
+        station.vk = 0;
+        station.qj = null;
+        station.qk = null;
+        station.a = 0;
+        station.remaining = 0;
+        station.started = false;
+        station.done = false;
+        station.blocked = false;
+        station.result = 0;
+        station.row = null;                             // the timing table keeps the row itself
+        station.freeFrom = cycle + 1;
     }
 
     /**
