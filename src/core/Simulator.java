@@ -110,8 +110,49 @@ public class Simulator {
     private void writeResult() {
     }
 
-    /** Execute: start ready instructions and count down the running ones. (Step 4) */
+    /**
+     * Execute: every busy station that is ready starts, and every running one counts down one cycle.
+     * Each station has its own functional unit, so any number can run at the same time.
+     * Loads and stores are connected in step 6; a finished branch is resolved in step 7.
+     */
     private void execute() {
+        for (ReservationStation station : stations) {
+            if (!station.busy || station.done) continue;       // empty, or finished and waiting for the CDB
+
+            if (!station.started) {
+                if (!canStart(station)) continue;               // still waiting for something
+                station.started = true;
+                station.remaining = config.latency.get(station.op);
+                station.row.execStart = cycle;
+                events.add("Started " + station.row.instruction.text + " in " + station.tag
+                        + " (" + station.remaining + " cycles)");
+            }
+
+            station.remaining--;                                // this cycle counts as one execute cycle
+            if (station.remaining == 0) {
+                station.result = Alu.compute(station.op, station.vj, station.vk, station.a);
+                station.done = true;
+                station.row.execEnd = cycle;
+                events.add("Finished " + station.row.instruction.text + " in " + station.tag
+                        + " = " + station.result);
+            }
+        }
+    }
+
+    /**
+     * May this station start executing in this cycle? Only if:
+     *  - both operands have arrived (no Qj, no Qk),
+     *  - it was issued in an earlier cycle,
+     *  - each operand arrived in an earlier cycle (a value taken from the CDB in cycle t is used from t+1),
+     *  - it is not blocked behind an unresolved branch.
+     * Step 8 adds the regular-pipeline rule here.
+     */
+    private boolean canStart(ReservationStation station) {
+        return station.qj == null && station.qk == null
+                && station.row.issue < cycle
+                && station.vjCycle < cycle
+                && station.vkCycle < cycle
+                && !station.blocked;
     }
 
     /**
