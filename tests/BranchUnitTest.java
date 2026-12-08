@@ -1,8 +1,6 @@
-
 import branch.BranchUnit;
 import model.Instruction;
 import model.OpType;
-import model.Register;
 import model.RegisterFile;
 import model.ReservationStation;
 import java.util.Set;
@@ -12,54 +10,7 @@ public class BranchUnitTest {
     private static int passed = 0;
     private static int failed = 0;
 
-    // TEMPORARY TEST IMPLEMENTATION ONLY.
-    // TODO Integration (Person 2):
-    // Once RegisterFile.save() and restore() are implemented,
-    // repeat these tests using the real RegisterFile.
-    // This class must never be used by the actual simulator.
-
-    private static class TestRegisterFile extends RegisterFile {
-
-        public TestRegisterFile() {
-            for (int i = 0; i < 32; i++) {
-                integer[i] = new Register();
-                integer[i].name = "R" + i;
-                integer[i].value = 0;
-                integer[i].qi = null;
-
-                fp[i] = new Register();
-                fp[i].name = "F" + i;
-                fp[i].value = 0;
-                fp[i].qi = null;
-            }
-        }
-
-        @Override
-        public RegisterFile save() {
-            RegisterFile saved = new TestRegisterFile();
-
-            for (int i = 0; i < 32; i++) {
-                saved.integer[i].value = integer[i].value;
-                saved.integer[i].qi = integer[i].qi;
-
-                saved.fp[i].value = fp[i].value;
-                saved.fp[i].qi = fp[i].qi;
-            }
-
-            return saved;
-        }
-
-        @Override
-        public void restore(RegisterFile saved) {
-            for (int i = 0; i < 32; i++) {
-                integer[i].value = saved.integer[i].value;
-                integer[i].qi = saved.integer[i].qi;
-
-                fp[i].value = saved.fp[i].value;
-                fp[i].qi = saved.fp[i].qi;
-            }
-        }
-    }
+    // All tests use Person 2's actual RegisterFile implementation.
 
     // Prints the result of each test.
     private static void check(String name, boolean condition) {
@@ -112,7 +63,7 @@ public class BranchUnitTest {
         System.out.println("\nTest 1: Initial state");
 
         BranchUnit unit = new BranchUnit();
-        RegisterFile registers = new TestRegisterFile();
+        RegisterFile registers = new RegisterFile();
 
         check("No unresolved branch",
                 !unit.hasUnresolved());
@@ -229,7 +180,7 @@ public class BranchUnitTest {
         System.out.println("\nTest 6: Wrong taken prediction");
 
         unit = new BranchUnit();
-        registers = new TestRegisterFile();
+        registers = new RegisterFile();
 
         registers.integer[5].value = 20;
         registers.integer[5].qi = null;
@@ -282,7 +233,7 @@ public class BranchUnitTest {
         System.out.println("\nTest 8: BEQ resolution");
 
         unit = new BranchUnit();
-        registers = new TestRegisterFile();
+        registers = new RegisterFile();
 
         branch = createBranch(OpType.BEQ);
         station = createStation(OpType.BEQ, 10, 10);
@@ -302,7 +253,7 @@ public class BranchUnitTest {
         System.out.println("\nTest 9: Integer CDB recovery");
 
         unit = new BranchUnit();
-        registers = new TestRegisterFile();
+        registers = new RegisterFile();
 
         registers.integer[1].value = 8;
         registers.integer[1].qi = "I1";
@@ -340,7 +291,7 @@ public class BranchUnitTest {
         System.out.println("\nTest 10: FP CDB recovery");
 
         unit = new BranchUnit();
-        registers = new TestRegisterFile();
+        registers = new RegisterFile();
 
         registers.fp[0].value = 5;
         registers.fp[0].qi = "M1";

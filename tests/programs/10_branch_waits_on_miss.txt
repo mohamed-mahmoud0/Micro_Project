@@ -1,3 +1,11 @@
+
 ; Test 10: Branch waiting on a load that misses
-; Owner: Person 4   Priority: 1
-; TODO write the program
+; Owner: Person 4
+; Priority: 1
+; Tests prolonged blocking and Qi restoration after misprediction.
+
+LW R1, 0(R0)
+BNE R1, R1, TARGET
+ADDI R2, R0, #10
+ADDI R3, R0, #20
+TARGET: ADDI R4, R0, #30

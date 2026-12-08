@@ -1,3 +1,4 @@
+
 package branch;
 
 import java.util.HashSet;
@@ -7,10 +8,9 @@ import model.OpType;
 import model.Register;
 import model.RegisterFile;
 import model.ReservationStation;
-import java.util.ArrayList;
-import java.util.List;
 
-    public class BranchUnit {
+public class BranchUnit {
+
     private final BranchPredictor predictor = new BranchPredictor();
 
     private boolean unresolved = false;
@@ -22,151 +22,164 @@ import java.util.List;
 
     private RegisterFile savedRegisters = null;
 
-    private final List<String> events = new ArrayList<>();
-    
+    // Checks whether a branch is currently unresolved.
     public boolean hasUnresolved() {
         return unresolved;
     }
 
-   
-    public int onIssue(Instruction branch, ReservationStation station, RegisterFile registers) {
+    // Predicts the branch, saves the registers and returns
+    // the predicted next instruction index.
+    public int onIssue(Instruction branch,
+                       ReservationStation station,
+                       RegisterFile registers) {
+
         if (unresolved) {
-        throw new IllegalStateException("Another branch is already unresolved");
-         }
+            throw new IllegalStateException(
+                    "Another branch is already unresolved");
+        }
 
         currentBranch = branch;
         branchStation = station;
         predictedTaken = predictor.predict(branch.address);
-        // TODO Integration (Person 2):
-    // Verify that save() creates a deep copy of both register files,
-    // including every register's value and Qi tag.
-    // The saved registers must not share Register objects with the live file.
+
+        // Save a deep copy of all register values and Qi tags.
         savedRegisters = registers.save();
+
         unresolved = true;
-        
+
         if (predictedTaken) {
-        return branch.targetIndex;
+            return branch.targetIndex;
         } else {
-        return branch.index + 1;
+            return branch.index + 1;
         }
     }
 
+    // Instructions issued after an unresolved branch
+    // must remain blocked until the branch resolves.
     public boolean issueIsBlocked() {
-        // TODO Integration (Persons 2 and 3):
-        // Block only instructions issued AFTER the unresolved branch.
-        // Never block the branch itself or older instructions.
-        // Blocked instructions must not execute or access the cache.
-         return unresolved;
+        return unresolved;
     }
 
+    // Preserves older instruction results in the checkpoint,
+    // even if younger instructions have renamed live registers.
     public void onCdb(String tag, double value) {
+
         if (!unresolved) {
-          return;
+            return;
         }
-        // TODO Integration (Person 2):
-        // Call onCdb() for every successful CDB broadcast,
-        // even if no live register has a matching Qi.
-        // All registers in the saved checkpoint must be initialized.
+
+        // Update saved integer registers.
         for (int i = 0; i < savedRegisters.integer.length; i++) {
-        Register register = savedRegisters.integer[i];
 
-        if (tag.equals(register.qi)) {
-            register.value = value;
-            register.qi = null;
+            Register register = savedRegisters.integer[i];
+
+            if (tag.equals(register.qi)) {
+                register.value = value;
+                register.qi = null;
+            }
+        }
+
+        // Update saved floating-point registers.
+        for (int i = 0; i < savedRegisters.fp.length; i++) {
+
+            Register register = savedRegisters.fp[i];
+
+            if (tag.equals(register.qi)) {
+                register.value = value;
+                register.qi = null;
+            }
         }
     }
-    // TODO Integration (Person 2):
-    // Call onCdb() for every successful CDB broadcast,
-    // even if no live register has a matching Qi.
-    // All registers in the saved checkpoint must be initialized.
-    for (int i = 0; i < savedRegisters.fp.length; i++) {
-    Register register = savedRegisters.fp[i];
 
-        if (tag.equals(register.qi)) {
-            register.value = value;
-            register.qi = null;
-        }
-     }
-    }
-    
+    // Returns the producer tags required by the waiting branch.
+    // These tags can be used for CDB priority.
     public Set<String> neededTags() {
-        // TODO Integration (Person 2):
-        // Use these tags when selecting the CDB winner.
-        // branchStation must reference the live station,
-        // so its Qj and Qk reflect the latest CDB updates.
+
         Set<String> tags = new HashSet<>();
+
         if (!unresolved) {
-          return tags;
-         }
-        
+            return tags;
+        }
+
         if (branchStation.qj != null) {
             tags.add(branchStation.qj);
         }
-        
+
         if (branchStation.qk != null) {
             tags.add(branchStation.qk);
         }
 
         return tags;
-
-
     }
 
-    public int resolve(ReservationStation station, RegisterFile registers) {
+    // Determines the actual branch outcome, updates the predictor
+    // and restores the checkpoint if the prediction was incorrect.
+    public int resolve(ReservationStation station,
+                       RegisterFile registers) {
+
         if (!unresolved) {
-          throw new IllegalStateException("No unresolved branch");
+            throw new IllegalStateException("No unresolved branch");
         }
 
         if (station != branchStation) {
-          throw new IllegalStateException("Incorrect branch station");
+            throw new IllegalStateException("Incorrect branch station");
         }
 
         if (station.qj != null || station.qk != null) {
-          throw new IllegalStateException("Branch operands are not ready");
+            throw new IllegalStateException(
+                    "Branch operands are not ready");
         }
 
         boolean actualTaken;
+
         if (currentBranch.op == OpType.BEQ) {
             actualTaken = station.vj == station.vk;
+
         } else if (currentBranch.op == OpType.BNE) {
             actualTaken = station.vj != station.vk;
+
         } else {
             throw new IllegalStateException("Invalid branch operation");
         }
 
         predictor.update(currentBranch.address, actualTaken);
+
+        // -1 means the prediction was correct.
         int nextIndex = -1;
+
         if (predictedTaken != actualTaken) {
-            // TODO Integration (Person 2):
-            // Verify that restore() restores both register values and Qi tags.
-            // BranchUnit handles register restoration.
-            // The core must not restore the registers a second time.
-            // The core must flush all blocked stations and buffers.
-           registers.restore(savedRegisters);
-           if (actualTaken) {
-             nextIndex = currentBranch.targetIndex;
-           } else {
-             nextIndex = currentBranch.index + 1;
-           }
+
+            // Restore both register values and Qi tags.
+            registers.restore(savedRegisters);
+
+            // Determine the correct instruction index.
+            if (actualTaken) {
+                nextIndex = currentBranch.targetIndex;
+            } else {
+                nextIndex = currentBranch.index + 1;
+            }
         }
 
+        // Clear the resolved branch state.
         unresolved = false;
         currentBranch = null;
         branchStation = null;
         predictedTaken = false;
         savedRegisters = null;
-        
-        // TODO Integration (Persons 2 and 3):
-        // If nextIndex == -1, unblock the predicted-path instructions.
-        // Otherwise, flush blocked stations and buffers,
-        // mark their timing rows as flushed and redirect the PC.
-        // Unblocked execution and corrected-path issue start next cycle.
 
-
+        // The core unblocks instructions if nextIndex is -1.
+        // Otherwise, it flushes blocked instructions and
+        // redirects fetching to nextIndex.
         return nextIndex;
     }
 
+    // Returns the predictor table for the simulator snapshot.
     public int[] table() {
-         return predictor.table();
+        return predictor.table();
+    }
+
+    // Allows the core to read a counter for event messages.
+    public int getCounter(int branchAddress) {
+        return predictor.getCounter(branchAddress);
     }
 }

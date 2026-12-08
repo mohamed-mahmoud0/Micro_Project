@@ -1,8 +1,10 @@
+
 package branch;
 
 public class BranchPredictor {
+
     private static final int tableSize = 8;
-    private static final int initialState= 2;
+    private static final int initialState = 2;
 
     private final int[] counters = new int[tableSize];
 
@@ -12,10 +14,12 @@ public class BranchPredictor {
         }
     }
 
+    // Maps a branch address to a predictor table entry.
     private int getIndex(int branchAddress) {
-    return (branchAddress / 4) % tableSize;
+        return (branchAddress / 4) % tableSize;
     }
 
+    // States 2 and 3 predict taken.
     public boolean predict(int branchAddress) {
         int index = getIndex(branchAddress);
         int counter = counters[index];
@@ -27,6 +31,7 @@ public class BranchPredictor {
         }
     }
 
+    // Updates the counter without exceeding its valid range.
     public void update(int branchAddress, boolean taken) {
         int index = getIndex(branchAddress);
 
@@ -41,7 +46,13 @@ public class BranchPredictor {
         }
     }
 
+    // Returns a copy for the simulator snapshot.
     public int[] table() {
         return counters.clone();
+    }
+
+    // Returns the current counter for a branch address.
+    public int getCounter(int branchAddress) {
+        return counters[getIndex(branchAddress)];
     }
 }
