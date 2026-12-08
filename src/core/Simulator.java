@@ -10,6 +10,7 @@ import memory.LoadStoreUnit;
 import model.Config;
 import model.CycleSnapshot;
 import model.Instruction;
+import model.Register;
 import model.RegisterFile;
 import model.ReservationStation;
 import model.StationType;
@@ -18,10 +19,6 @@ import model.TimingRow;
 /** The Tomasulo engine. It never touches the GUI. Owner: Person 2.
  *
  *  TODO
- *  - issue of a load/store: call loadStoreUnit.canIssue(instruction, registers, cycle) first.
- *    null = issue it with loadStoreUnit.issue(...); otherwise (no free buffer, base register
- *    not ready, or an address clash) stall issue: nothing behind it issues this cycle (FIFO).
- *    Show the returned reason in the event log.
  *  - CDB choice: tags a waiting branch needs first, then the oldest instruction
  *  - right guess: unblock; wrong guess: flush, restore registers, set pc
  *  - config.inOrder (regular pipeline): an instruction may not start until every earlier one has
@@ -56,6 +53,7 @@ public class Simulator {
     private final List<String> events = new ArrayList<>();      // messages for this cycle
     private String cdbTag;           // what went on the CDB this cycle (null = nothing)
     private double cdbValue;
+    private ReservationStation waitingBranch;   // the unresolved branch, or null (set in step 7)
 
     public Simulator(List<Instruction> program, Config config) {
         this.program = program;
@@ -116,8 +114,94 @@ public class Simulator {
     private void execute() {
     }
 
-    /** Issue: the instruction at pc goes into a free station or buffer. (Step 3) */
+    /**
+     * Issue: the instruction at pc goes into a free station or buffer, at most one per cycle,
+     * in program order. If it cannot, issue stalls and nothing behind it issues (FIFO).
+     * Throws memory.MemoryAccessException for an unaligned or out-of-range load/store address.
+     */
     private void issue() {
+        if (pc >= program.size()) return;               // nothing left to issue
+        Instruction ins = program.get(pc);
+        boolean blocked = waitingBranch != null;        // issued behind an unresolved branch (step 7)
+
+        // Loads and stores go to Person 3's buffers
+        if (ins.op.isLoad() || ins.op.isStore()) {
+            String reason = loadStoreUnit.canIssue(ins, registers, cycle);
+            if (reason != null) {
+                events.add("Stall: " + ins.text + " cannot issue (" + reason + ")");
+                return;
+            }
+            TimingRow row = newRow(ins);
+            String tag = loadStoreUnit.issue(ins, registers, row, blocked, cycle);  // also sets the load's Qi
+            events.add("Issued " + ins.text + " into " + tag);
+            pc++;
+            return;
+        }
+
+        // Everything else goes to a reservation station
+        ReservationStation station = findFreeStation(ins.op.stationType());
+        if (station == null) {
+            events.add("Stall: no free " + ins.op.stationType() + " station for " + ins.text);
+            return;
+        }
+
+        station.busy = true;
+        station.op = ins.op;
+        station.a = ins.imm;
+        station.started = false;
+        station.done = false;
+        station.remaining = 0;
+        station.result = 0;
+        station.blocked = blocked;
+
+        // 1. Read the sources FIRST: a value if it is ready, otherwise the tag to wait for
+        Register j = registers.get(ins.src1);
+        station.qj = j.qi;
+        station.vj = j.qi == null ? j.value : 0;
+        station.vjCycle = cycle;
+
+        if (ins.src2 != null) {                         // ADDI/SUBI have no second register
+            Register k = registers.get(ins.src2);
+            station.qk = k.qi;
+            station.vk = k.qi == null ? k.value : 0;
+        } else {
+            station.qk = null;
+            station.vk = 0;
+        }
+        station.vkCycle = cycle;
+
+        // 2. THEN rename the destination: later readers wait for this station
+        //    (ADD.D F2, F2, F6 must read the old F2 before F2 points to itself)
+        if (ins.dest != null && !ins.dest.equals("R0")) {   // R0 never gets a Qi
+            registers.get(ins.dest).qi = station.tag;
+        }
+
+        station.row = newRow(ins);
+        station.row.issue = cycle;
+        events.add("Issued " + ins.text + " into " + station.tag);
+
+        // Branches: until step 7 connects Person 4's predictor, fetch just continues with the next line
+        pc++;
+    }
+
+    /** A free station of this type that may take a new instruction this cycle, or null. */
+    private ReservationStation findFreeStation(StationType type) {
+        for (ReservationStation station : stations) {
+            if (station.type == type && !station.busy && station.freeFrom <= cycle) return station;
+        }
+        return null;
+    }
+
+    /** Adds a timing-table row; iteration counts how many times this line has issued. */
+    private TimingRow newRow(Instruction ins) {
+        TimingRow row = new TimingRow();
+        row.instruction = ins;
+        row.iteration = 1;
+        for (TimingRow earlier : timing) {
+            if (earlier.instruction == ins) row.iteration++;
+        }
+        timing.add(row);
+        return row;
     }
 
     /** True when every instruction has issued and nothing is still in a station or buffer. */
