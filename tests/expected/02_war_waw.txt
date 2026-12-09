@@ -1,10 +1,7 @@
-; Test 2
-
-
+; Test 2: Straight-line WAR + WAW code. Settings: defaults. Final: F0 = 4.0, F6 = 24.0, F8 = 4.0
 ; iter | instruction | issue | exec start | exec end | write   ("-" = no write: branches; "flushed" = removed by a mispredict)
-1 | L.D F6, 32(R2)    | 1 | 2  | 3  | 4
-1 | L.D F2, 44(R3)    | 2 | 4  | 5  | 6
-1 | MUL.D F0, F2, F4  | 3 | 7  | 16 | 17
-1 | SUB.D F8, F6, F2  | 4 | 7  | 8  | 9
-1 | DIV.D F10, F0, F6 | 5 | 18 | 57 | 58
-1 | ADD.D F6, F8, F2  | 6 | 10 | 11 | 12
+1 | DIV.D F0, F2, F4     | 1 | 2 | 41 | 42
+1 | ADD.D F6, F0, F8     | 2 | 43 | 44 | 45
+1 | SUB.D F8, F10, F14   | 3 | 4 | 5 | 6
+1 | MUL.D F6, F10, F8    | 4 | 7 | 16 | 17
+; cache: 0 misses, 0 hits. Total 45 cycles.

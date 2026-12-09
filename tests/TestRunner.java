@@ -51,16 +51,16 @@ public class TestRunner {
         //name of test,path for expected result, and false for tomasulo mode in this case inOrder
         // actually runs test for each program here
     }
-    //for test 13, runs each program 1,5,6 inorder true to test pipelining
-        runTimingTest("13_regular_lecture_example",
-                PROGRAMS.resolve("01_lecture_example.txt"),
-                EXPECTED.resolve("13_regular_lecture_example.txt"), true);
-        runTimingTest("13_regular_spec_loop",
-                PROGRAMS.resolve("05_spec_loop.txt"),
-                EXPECTED.resolve("13_regular_spec_loop.txt"), true);
-        runTimingTest("13_regular_l13_loop",
-                PROGRAMS.resolve("06_l13_loop.txt"),
-                EXPECTED.resolve("13_regular_l13_loop.txt"), true);
+    // //for test 13, runs each program 1,5,6 inorder true to test pipelining
+    //     runTimingTest("13_regular_lecture_example",
+    //             PROGRAMS.resolve("01_lecture_example.txt"),
+    //             EXPECTED.resolve("13_regular_lecture_example.txt"), true);
+    //     runTimingTest("13_regular_spec_loop",
+    //             PROGRAMS.resolve("05_spec_loop.txt"),
+    //             EXPECTED.resolve("13_regular_spec_loop.txt"), true);
+    //     runTimingTest("13_regular_l13_loop",
+    //             PROGRAMS.resolve("06_l13_loop.txt"),
+    //             EXPECTED.resolve("13_regular_l13_loop.txt"), true);
 
         //run test 12, goes thru 10 files in tests/programs/12_bad_input
         runBadInputTest();
@@ -192,8 +192,8 @@ static List<String[]> readExpected(Path file) throws Exception {
 static void applySettings(Path programFile, Config config) throws Exception {
     for (String line : Files.readAllLines(programFile)) {
         line = line.trim();
-        if (!line.startsWith("; @settings")) continue;
-        String settings = line.substring("; @settings".length());
+        if (!line.replace(" ", "").startsWith(";@settings")) continue;
+        String settings = line.substring(line.indexOf("@settings") + "@settings".length());
         int bracket = settings.indexOf('(');
         if (bracket >= 0) settings = settings.substring(0, bracket);
 

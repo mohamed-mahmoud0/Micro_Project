@@ -1,25 +1,24 @@
-;Test 6: 
-;iter | instruction | issue | exec start | exec end | write
-1 | L.D F0, 0(R1)     | 1  | 2  | 9  | 10
-1 | MUL.D F4, F0, F2  | 2  | 11 | 20 | 22
-1 | S.D F4, 0(R1)     | 11 | 23 | 23 | 24
-1 | SUBI R1, R1, #8   | 12 | 13 | 13 | 14
-1 | BNE R1, R2, LOOP  | 13 | 15 | 15 | -
-2 | L.D F0, 0(R1)     | 14 | 16 | 16 | 17
-2 | MUL.D F4, F0, F2  | 15 | 18 | 27 | 28
-2 | S.D F4, 0(R1)     | 18 | 29 | 29 | 30
-2 | SUBI R1, R1, #8   | 19 | 20 | 20 | 21
-2 | BNE R1, R2, LOOP  | 20 | 22 | 22 | -
-3 | L.D F0, 0(R1)     | 21 | 24 | 24 | 25
-3 | MUL.D F4, F0, F2  | 23 | 26 | 35 | 37
-3 | S.D F4, 0(R1)     | 26 | 38 | 38 | 39
-3 | SUBI R1, R1, #8   | 27 | 28 | 28 | 29
-3 | BNE R1, R2, LOOP  | 28 | 30 | 30 | -
-4 | L.D F0, 0(R1)     | 29 | 31 | 31 | 32
-4 | MUL.D F4, F0, F2  | 30 | 33 | 42 | 43
-4 | S.D F4, 0(R1)     | 33 | 44 | 44 | 45
-4 | SUBI R1, R1, #8   | 34 | 35 | 35 | 36
-4 | BNE R1, R2, LOOP  | 35 | 37 | 37 | -
-5 | L.D F0, 0(R1)     | 36 | flushed
-; final: R1 = 0, M[32] = 2.0, M[24] = 4.0, M[16] = 6.0, M[8] = 8.0
-; cache: 1 miss, 7 hits. Predictor entry 4: 10 -> 11 -> 11 -> 11 -> 10
+; Test 6: L13 loop. Settings: L.D/S.D latency 0, hit 1, penalty 7, block 64. Final: M[32]=2, M[24]=4, M[16]=6, M[8]=8
+; iter | instruction | issue | exec start | exec end | write   ("-" = no write: branches; "flushed" = removed by a mispredict)
+1 | L.D F0, 0(R1)        | 1 | 2 | 9 | 10
+1 | MUL.D F4, F0, F2     | 2 | 11 | 20 | 22
+1 | S.D F4, 0(R1)        | 11 | 23 | 23 | 24
+1 | SUBI R1, R1, #8      | 12 | 13 | 13 | 14
+1 | BNE R1, R2, LOOP     | 13 | 15 | 15 | -
+2 | L.D F0, 0(R1)        | 14 | 16 | 16 | 17
+2 | MUL.D F4, F0, F2     | 15 | 18 | 27 | 29
+2 | S.D F4, 0(R1)        | 18 | 30 | 30 | 31
+2 | SUBI R1, R1, #8      | 19 | 20 | 20 | 21
+2 | BNE R1, R2, LOOP     | 20 | 22 | 22 | -
+3 | L.D F0, 0(R1)        | 21 | 23 | 23 | 24
+3 | MUL.D F4, F0, F2     | 23 | 25 | 34 | 36
+3 | S.D F4, 0(R1)        | 25 | 37 | 37 | 38
+3 | SUBI R1, R1, #8      | 26 | 27 | 27 | 28
+3 | BNE R1, R2, LOOP     | 27 | 29 | 29 | -
+4 | L.D F0, 0(R1)        | 28 | 30 | 30 | 31
+4 | MUL.D F4, F0, F2     | 30 | 32 | 41 | 42
+4 | S.D F4, 0(R1)        | 32 | 43 | 43 | 44
+4 | SUBI R1, R1, #8      | 33 | 34 | 34 | 35
+4 | BNE R1, R2, LOOP     | 34 | 36 | 36 | -
+5 | L.D F0, 0(R1)        | 35 | flushed
+; cache: 1 miss, 7 hits. Total 44 cycles.

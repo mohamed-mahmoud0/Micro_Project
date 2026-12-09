@@ -1,31 +1,30 @@
-; Test 5
-; iter | instruction | issue | exec start | exec end | write
-- | ADDI R1, R0, #0  | 1  | 2  | 2  | 3
-- | ADDI R2, R0, #32 | 2  | 3  | 3  | 4
-1 | L.D F0, 0(R1)    | 3  | 4  | 14 | 15
-1 | MUL.D F2, F0, F4 | 4  | 16 | 25 | 27
-1 | ADD.D F2, F2, F6 | 5  | 28 | 29 | 30
-1 | S.D F2, 0(R1)    | 16 | 31 | 31 | 32
-1 | ADDI R1, R1, #8  | 17 | 18 | 18 | 19
-1 | BNE R1, R2, LOOP | 18 | 20 | 20 | -
-2 | L.D F0, 0(R1)    | 19 | 21 | 21 | 22
-2 | MUL.D F2, F0, F4 | 20 | 23 | 32 | 33
-2 | ADD.D F2, F2, F6 | 21 | 34 | 35 | 36
-2 | S.D F2, 0(R1)    | 23 | 37 | 37 | 38
-2 | ADDI R1, R1, #8  | 24 | 25 | 25 | 26
-2 | BNE R1, R2, LOOP | 25 | 27 | 27 | -
-3 | L.D F0, 0(R1)    | 26 | 28 | 38 | 39
-3 | MUL.D F2, F0, F4 | 28 | 40 | 49 | 51
-3 | ADD.D F2, F2, F6 | 29 | 52 | 53 | 54
-3 | S.D F2, 0(R1)    | 40 | 55 | 55 | 56
-3 | ADDI R1, R1, #8  | 41 | 42 | 42 | 43
-3 | BNE R1, R2, LOOP | 42 | 44 | 44 | -
-4 | L.D F0, 0(R1)    | 43 | 45 | 45 | 46
-4 | MUL.D F2, F0, F4 | 44 | 47 | 56 | 57
-4 | ADD.D F2, F2, F6 | 45 | 58 | 59 | 60
-4 | S.D F2, 0(R1)    | 47 | 61 | 61 | 62
-4 | ADDI R1, R1, #8  | 48 | 49 | 49 | 50
-4 | BNE R1, R2, LOOP | 49 | 51 | 51 | -
-5 | L.D F0, 0(R1)    | 50 | flushed
-; final: R1 = 32, F0 = 4.0, F2 = 9.0, M[0] = 3.0, M[8] = 5.0, M[16] = 7.0, M[24] = 9.0
-; cache: 2 misses (iter 1 and 3 L.D), 6 hits. Predictor entry 7: 10 -> 11 -> 11 -> 11 -> 10
+; Test 5: Spec loop, 4 iterations, one flush at the exit. Settings: defaults (load/store 2 + hit 1, + penalty 10 on a miss). Final: M[0..24] = 3, 5, 7, 9
+; iter | instruction | issue | exec start | exec end | write   ("-" = no write: branches; "flushed" = removed by a mispredict)
+1 | ADDI R1, R0, #0      | 1 | 2 | 2 | 3
+1 | ADDI R2, R0, #32     | 2 | 3 | 3 | 4
+1 | L.D F0, 0(R1)        | 3 | 4 | 16 | 17
+1 | MUL.D F2, F0, F4     | 4 | 18 | 27 | 28
+1 | ADD.D F2, F2, F6     | 5 | 29 | 30 | 31
+1 | S.D F2, 0(R1)        | 18 | 32 | 34 | 35
+1 | ADDI R1, R1, #8      | 19 | 20 | 20 | 21
+1 | BNE R1, R2, LOOP     | 20 | 22 | 22 | -
+2 | L.D F0, 0(R1)        | 21 | 23 | 25 | 26
+2 | MUL.D F2, F0, F4     | 22 | 27 | 36 | 37
+2 | ADD.D F2, F2, F6     | 23 | 38 | 39 | 40
+2 | S.D F2, 0(R1)        | 27 | 41 | 43 | 44
+2 | ADDI R1, R1, #8      | 28 | 29 | 29 | 30
+2 | BNE R1, R2, LOOP     | 29 | 31 | 31 | -
+3 | L.D F0, 0(R1)        | 30 | 32 | 44 | 45
+3 | MUL.D F2, F0, F4     | 31 | 46 | 55 | 56
+3 | ADD.D F2, F2, F6     | 32 | 57 | 58 | 59
+3 | S.D F2, 0(R1)        | 46 | 60 | 62 | 63
+3 | ADDI R1, R1, #8      | 47 | 48 | 48 | 49
+3 | BNE R1, R2, LOOP     | 48 | 50 | 50 | -
+4 | L.D F0, 0(R1)        | 49 | 51 | 53 | 54
+4 | MUL.D F2, F0, F4     | 50 | 55 | 64 | 65
+4 | ADD.D F2, F2, F6     | 51 | 66 | 67 | 68
+4 | S.D F2, 0(R1)        | 55 | 69 | 71 | 72
+4 | ADDI R1, R1, #8      | 56 | 57 | 57 | 58
+4 | BNE R1, R2, LOOP     | 57 | 59 | 59 | -
+5 | L.D F0, 0(R1)        | 58 | flushed
+; cache: 2 misses, 6 hits. Total 72 cycles.

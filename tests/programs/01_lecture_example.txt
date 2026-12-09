@@ -1,5 +1,6 @@
 ; Test 1: L11-12 Example 1 with lecture latencies
 ; Owner: Person 2   Priority: 1
+; @settings L_D=0 hit=2 penalty=0
 L.D F6, 32(R2)
 L.D F2, 44(R3)
 MUL.D F0, F2, F4
