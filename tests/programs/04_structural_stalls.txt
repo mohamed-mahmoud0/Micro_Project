@@ -1,3 +1,21 @@
-; Test 4: All station sizes = 1
-; Owner: Person 2   Priority: 2
-; TODO write the program
+;Test 4 : checks structural hazards (instruction must wait if reservation station is occupied)
+;assume starting values F0 = 2.0, F4 = 3.0
+; only one reservation station 
+
+
+
+; @settings FP_ADD=1 FP_MUL=1 INT=1 LOAD=1 STORE=1
+;Starting values: tests/values/04_structural_stalls.txt
+;Expected final values: F2 = 5.0, F6 = 5.0, F10 = 6.0, F12 = 1.5, F14 = 2.5
+
+ADD.D F2, F0, F4;
+; takes a1
+ADD.D F6, F0, F4;
+;a1 busy wait
+MUL.D F10, F0, F4 
+; m1 free , must wait for  add as well since we are following in order issue
+
+L.D F12, 0(R0);
+L.D F14, 8(R0);
+
+; checks what happens when only one load buffer is occuptied  second load waits for first

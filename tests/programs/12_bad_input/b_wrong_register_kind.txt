@@ -1,0 +1,2 @@
+ADD.D F2, R1, F4
+;fp reg is needed, wrong type

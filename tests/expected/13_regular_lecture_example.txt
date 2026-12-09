@@ -1,4 +1,10 @@
-; Test 13: program 01_lecture_example in regular pipeline mode. Owner: Person 2 (Person 6 works out the table)
-; instruction | issue | exec start | exec end | write
-; DISCUSS first: can two instructions start in the same cycle, and when does a load/store count as started?
-; TODO work out by hand
+;
+; iter | instruction | issue | exec start | exec end | write   ("-" = no write)
+1 | L.D F6, 32(R2)    | 1 | 2  | 3  | 4
+1 | L.D F2, 44(R3)    | 2 | 4  | 5  | 6
+1 | MUL.D F0, F2, F4  | 3 | 7  | 16 | 17
+1 | SUB.D F8, F6, F2  | 4 | 7  | 8  | 9
+1 | DIV.D F10, F0, F6 | 5 | 18 | 57 | 58
+1 | ADD.D F6, F8, F2  | 6 | 18 | 19 | 20
+; vs Tomasulo: ADD.D can't start before DIV.D, so it starts at 18 instead of 10. Total still 58.
+; If same-cycle starts are NOT allowed: SUB.D 4|8|9|10, ADD.D 6|19|20|21.

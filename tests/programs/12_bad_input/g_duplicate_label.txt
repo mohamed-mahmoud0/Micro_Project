@@ -1,0 +1,7 @@
+
+
+LOOP: ADDI R1, R1, #1
+LOOP: ADDI R2, R2, #1
+
+;the same label defined twice 
+;simulator couldn't know which line to jump to

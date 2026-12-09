@@ -1,3 +1,20 @@
-; Test 9: Small cache, many blocks
-; Owner: Person 3   Priority: 3
-; TODO write the program
+;Test 9: checks LRU when cache is full, remove block that has gone the longest without being accessed
+; @settings cache=32 block=16 LOAD=1
+
+;Each block is 16 bytes
+;Expected: 5 misses, 1 hit
+
+L.D F0, 0(R0)
+;cache is initially empty, load 16 bytes 0-15 then load requested 8 byte  value  addresses 0-7 miss
+L.D F2, 16(R0)
+;bring block 1 in miss
+L.D F4, 0(R0)
+;address 0 in block 0  check cache, hit
+; block 0 becomes most recently used
+;block 1 least recently used
+L.D F6, 32(R0)
+;belongs to block 2 , block 1 removed LRU  miss
+L.D F8, 16(R0)
+;miss , remove block 0 LRU, load block 1
+L.D F10, 0(R0)
+; miss , remove block 2 lru load block 0

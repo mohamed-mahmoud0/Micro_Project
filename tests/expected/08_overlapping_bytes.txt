@@ -1,3 +1,9 @@
-; Test 8: L.D at 96 with SW at 100
-; instruction | issue | exec start | exec end | write
-; TODO work out by hand with the rules in plan section 1.4
+; Test 8: L.D at 96 with SW at 100. Settings: defaults
+; iter | instruction | issue | exec start | exec end | write
+1 | ADDI R5, R0, #42 | 1  | 2  | 2  | 3
+1 | SW R5, 100(R0)   | 2  | 4  | 14 | 15
+1 | L.D F2, 88(R0)   | 3  | 15 | 25 | 26
+1 | L.D F4, 96(R0)   | 16 | 17 | 17 | 18
+; L.D 88 (block 5) waits for the SW's miss (block 6): only one miss at a time.
+; L.D 96 (block 6) hits while L.D 88 is missing (hit-under-miss), so it finishes first.
+; cache: 2 misses, 1 hit

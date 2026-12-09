@@ -1,3 +1,10 @@
-; Test 9: Small cache, many blocks
-; instruction | issue | exec start | exec end | write
-; TODO work out by hand with the rules in plan section 1.4
+; Test 9: Small cache, many blocks. Settings: cache 32, block 16, LOAD=1
+; (LOAD=1 makes the loads run one after another, so the LRU order is the program order)
+; iter | instruction | issue | exec start | exec end | write
+1 | L.D F0, 0(R0)   | 1  | 2  | 12 | 13
+1 | L.D F2, 16(R0)  | 14 | 15 | 25 | 26
+1 | L.D F4, 0(R0)   | 27 | 28 | 28 | 29
+1 | L.D F6, 32(R0)  | 30 | 31 | 41 | 42
+1 | L.D F8, 16(R0)  | 43 | 44 | 54 | 55
+1 | L.D F10, 0(R0)  | 56 | 57 | 67 | 68
+; cache: 5 misses, 1 hit. Evicted: block 1 (at 31), block 0 (at 44), block 2 (at 57)

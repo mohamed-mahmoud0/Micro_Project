@@ -1,47 +1,8 @@
-
-; Test 10: Branch waiting on a load that misses
-; Owner: Person 4
-; Priority: 1
-;
-; Configuration: default settings
-; Load latency = 2
-; Cache hit latency = 1
-; Cache miss penalty = 10
-; Branch latency = 1
-; ADDI latency = 1
-;
-; instruction        | issue | exec start | exec end | write
-LW R1, 0(R0)         | 1     | 2          | 14       | 15
-BNE R1, R1, TARGET   | 2     | 16         | 16       | -
-ADDI R4, R0, #30     | 3     | -          | -        | - ; FLUSHED
-ADDI R2, R0, #10     | 17    | 18         | 18       | 19
-ADDI R3, R0, #20     | 18    | 19         | 19       | 20
-ADDI R4, R0, #30     | 20    | 21         | 21       | 22
-
-; Expected intermediate results:
-; Cycle 2: Branch predicts taken and waits for L1.
-; Cycle 3: Speculative ADDI sets R4.Qi to I2.
-; Cycle 15: L1 broadcasts and both branch operands become ready.
-; Cycle 16: Branch mispredicts, ADDI is flushed,
-;           and R4.Qi is restored to null.
-; Cycle 17: Correct-path issue resumes.
-; Cycle 19: Structural stall because no INT station is available.
-;
-; Expected final results:
-; R1 = 0
-; R2 = 10
-; R3 = 20
-; R4 = 30
-;
-; Correct predictions: 0
-; Incorrect predictions: 1
-; Flushed instructions: 1
-; Cache hits: 0
-; Cache misses: 1
-; Expected predictor entry 1: 2 -> 1 (10 -> 01)
-; Total cycles: 22
-;
-; Verification:
-; Blocked instructions cannot execute before branch resolution.
-; Misprediction restores register tags and values.
-; The flushed instruction is later refetched correctly.
+; Test 10: Branch waiting on a load that misses. Settings: defaults. Final: F2 = 4.0, F8 = 6.0
+; iter | instruction | issue | exec start | exec end | write   ("-" = no write: branches; "flushed" = removed by a mispredict)
+1 | LW R1, 0(R0)         | 1 | 2 | 14 | 15
+1 | BNE R1, R0, SKIP     | 2 | 16 | 16 | -
+1 | MUL.D F8, F4, F6     | 3 | flushed
+1 | ADD.D F2, F8, F6     | 17 | 18 | 19 | 20
+2 | MUL.D F8, F4, F6     | 18 | 19 | 28 | 29
+; cache: 1 miss, 0 hits. Total 29 cycles.

@@ -1,0 +1,2 @@
+BNE R1, R2, NOWHERE
+;the label NOWHERE doesn't exist

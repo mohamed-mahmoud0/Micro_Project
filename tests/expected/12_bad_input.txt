@@ -1,2 +1,13 @@
-; Test 12: Bad input file: clear errors, no crash
-; TODO list the expected error messages
+; Test 12: Bad input files: clear errors, no crash. Owner: Person 1. Written by: Person 6
+; The parser stops at the first error, so each case is its own file in programs/12_bad_input/.
+; file | expected error message
+a_unknown_op.txt            | Line 4: unknown instruction 'ADDD'
+b_wrong_register_kind.txt   | Line 1: expected an F register but found R1
+c_register_out_of_range.txt | Line 1: register F40 does not exist (only 0 to 31)
+d_bad_offset_format.txt     | Line 1: expected offset(base) like 8(R1), found '8[R1]'
+e_missing_operand.txt       | Line 1: ADD.D needs 3 operands, found 2
+f_undefined_label.txt       | Line 1: label NOWHERE not found
+g_duplicate_label.txt       | Line 4: label LOOP is defined twice
+h_bad_immediate.txt         | Line 1: 'ABC' is not a number
+i_empty_file.txt            | Line 1: the file contains no instructions
+j_fp_base_register.txt      | Line 1: expected an R register but found F1

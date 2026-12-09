@@ -1,0 +1,8 @@
+;Test 12: proves that simulauator doesnt crash in case of typos 
+;in case of error shows  clear error message stating which line is wrong and why
+
+ADDD F2, F0, F4
+
+;When the parser reads it, it should report:
+
+;Line 1: unknown instruction 'ADDD'

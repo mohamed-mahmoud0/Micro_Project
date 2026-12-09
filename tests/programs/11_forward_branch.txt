@@ -1,16 +1,24 @@
+;Test 11:  checks 2 branches one prediction correct one incorrectly
 
-; Test 11: Forward branches
-; Owner: Person 4
-; Priority: 2
-; Tests taken and not-taken forward branches.
 
 ADDI R1, R0, #5
+;r1=5
 ADDI R2, R0, #5
-BEQ R1, R2, SKIP
-ADDI R3, R0, #100
+;r2=5
+BEQ R1, R2, SKIP1
+;equal so branch is taken  jump to SKIP1
+ADD.D F2, F0, F0
 
-SKIP: ADDI R4, R0, #10
-BNE R1, R2, END
-ADDI R5, R0, #20
 
-END: ADDI R6, R0, #30
+SKIP1:
+ADDI  R3, R1, #0
+;r3=5, BNE has to wait one cycle for it
+BNE   R1, R3, SKIP2 
+;equal branch not taken 
+;predicted will take branch since bne  was issued 
+SUB.D F4, F6, F8
+;runs afer flush
+
+SKIP2:
+MUL.D F10, F6, F8
+

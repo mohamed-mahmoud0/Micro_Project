@@ -1,50 +1,11 @@
-
-; Test 11: Forward branches
-; Owner: Person 4
-; Priority: 2
-;
-; Configuration: default settings
-; Integer stations = 2
-; ADDI latency = 1
-; Branch latency = 1
-;
-; instruction         | issue | exec start | exec end | write
-ADDI R1, R0, #5       | 1     | 2          | 2        | 3
-ADDI R2, R0, #5       | 2     | 3          | 3        | 4
-BEQ R1, R2, SKIP      | 4     | 5          | 5        | -
-ADDI R4, R0, #10      | 5     | 6          | 6        | 7
-BNE R1, R2, END       | 6     | 7          | 7        | -
-ADDI R5, R0, #20      | 8     | 9          | 9        | 10
-ADDI R6, R0, #30      | 9     | 10         | 10       | 11
-
-; Expected intermediate results:
-; Cycle 3: Structural stall, no free integer station.
-; Cycle 4: BEQ predicts taken.
-; Cycle 5: BEQ resolves correctly.
-; Cycle 6: BNE predicts taken.
-; Cycle 7: R4 broadcasts 10 before branch resolution.
-; Cycle 7: BNE mispredicts and restores the checkpoint.
-; Cycle 8: Correct-path issue resumes.
-;
-; Expected final results:
-; R1 = 5
-; R2 = 5
-; R3 = 0
-; R4 = 10
-; R5 = 20
-; R6 = 30
-;
-; Correct predictions: 1
-; Incorrect predictions: 1
-; Prediction accuracy: 50%
-; Flushed instructions: 0
-; Cache hits: 0
-; Cache misses: 0
-; Expected predictor entry 2: 10 -> 11
-; Expected predictor entry 5: 10 -> 01
-; Total cycles: 11
-;
-; Verification:
-; Forward taken branch skips ADDI R3.
-; Forward not-taken branch redirects to ADDI R5.
-; The older R4 result survives checkpoint restoration.
+; Test 11: Forward branch, taken and not taken. Settings: defaults. Final: F2 = 9.0, F4 = 1.0, F10 = 6.0
+; iter | instruction | issue | exec start | exec end | write   ("-" = no write: branches; "flushed" = removed by a mispredict)
+1 | ADDI R1, R0, #5      | 1 | 2 | 2 | 3
+1 | ADDI R2, R0, #5      | 2 | 3 | 3 | 4
+1 | BEQ R1, R2, SKIP1    | 4 | 5 | 5 | -
+1 | ADDI R3, R1, #0      | 5 | 6 | 6 | 7
+1 | BNE R1, R3, SKIP2    | 6 | 8 | 8 | -
+1 | MUL.D F10, F6, F8    | 7 | flushed
+1 | SUB.D F4, F6, F8     | 9 | 10 | 11 | 12
+2 | MUL.D F10, F6, F8    | 10 | 11 | 20 | 21
+; cache: 0 misses, 0 hits. Total 21 cycles.

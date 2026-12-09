@@ -1,11 +1,15 @@
 
-; Test 10: Branch waiting on a load that misses
-; Owner: Person 4
-; Priority: 1
-; Tests prolonged blocking and Qi restoration after misprediction.
+;Test 10: checks if simulator recovers after predicting a branch incorrectly
+; default setting: a cache miss takes 13 cycles (load latency 2 + hit 1 + penalty 10)
 
 LW R1, 0(R0)
-BNE R1, R1, TARGET
-ADDI R2, R0, #10
-ADDI R3, R0, #20
-TARGET: ADDI R4, R0, #30
+; copies 4 byte integer from memory to reg
+BNE R1, R0, SKIP
+;if diff jump  to SKIP
+; still waiting for load , cache miss must wait for 13 cycles
+; was predicted taken but will not actually take
+ADD.D F2, F8, F6 
+;correct path 
+SKIP:
+MUL.D F8, F4, F6
+; incorrect path blocked,,flushed then runs fr
