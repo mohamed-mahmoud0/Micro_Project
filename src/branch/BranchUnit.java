@@ -112,6 +112,28 @@ public class BranchUnit {
         return tags;
     }
 
+    // Determines the actual branch outcome in either simulation mode.
+    public boolean isTaken(ReservationStation station) {
+
+    if (station.qj != null || station.qk != null) {
+        throw new IllegalStateException(
+                "Branch operands are not ready");
+    }
+
+    if (station.op == OpType.BEQ) {
+        return station.vj == station.vk;
+
+    } else if (station.op == OpType.BNE) {
+        return station.vj != station.vk;
+
+    } else {
+        throw new IllegalStateException(
+                "Invalid branch operation");
+    }
+    }
+
+
+
     // Determines the actual branch outcome, updates the predictor
     // and restores the checkpoint if the prediction was incorrect.
     public int resolve(ReservationStation station,
@@ -125,22 +147,8 @@ public class BranchUnit {
             throw new IllegalStateException("Incorrect branch station");
         }
 
-        if (station.qj != null || station.qk != null) {
-            throw new IllegalStateException(
-                    "Branch operands are not ready");
-        }
-
-        boolean actualTaken;
-
-        if (currentBranch.op == OpType.BEQ) {
-            actualTaken = station.vj == station.vk;
-
-        } else if (currentBranch.op == OpType.BNE) {
-            actualTaken = station.vj != station.vk;
-
-        } else {
-            throw new IllegalStateException("Invalid branch operation");
-        }
+        
+        boolean actualTaken = isTaken(station);
 
         predictor.update(currentBranch.address, actualTaken);
 

@@ -63,8 +63,19 @@ PASS: No blocked issue state
 PASS: No remaining dependency tags
 PASS: CDB call without unresolved branch is safe
 
+Test 13: Branch evaluation without prediction
+PASS: BEQ equal operands means taken
+PASS: BEQ different operands means not taken
+PASS: BNE different operands means taken
+PASS: BNE equal operands means not taken
+PASS: No unresolved branch created
+PASS: Instructions remain unblocked
+PASS: Predictor counters remain unchanged
+PASS: Unready branch operands rejected
+PASS: Invalid branch operation rejected
+
 -------------------------
-Passed: 40
+Passed: 49
 Failed: 0
 -------------------------
 ALL TESTS PASSED

@@ -354,6 +354,84 @@ public class BranchUnitTest {
                 !unit.hasUnresolved());
 
 
+       
+// Test 13: Branch evaluation without prediction
+System.out.println("\nTest 13: Branch evaluation without prediction");
+
+unit = new BranchUnit();
+
+// BEQ with equal operands.
+station = createStation(OpType.BEQ, 5, 5);
+
+check("BEQ equal operands means taken",
+        unit.isTaken(station));
+
+// BEQ with different operands.
+station = createStation(OpType.BEQ, 5, 10);
+
+check("BEQ different operands means not taken",
+        !unit.isTaken(station));
+
+// BNE with different operands.
+station = createStation(OpType.BNE, 5, 10);
+
+check("BNE different operands means taken",
+        unit.isTaken(station));
+
+// BNE with equal operands.
+station = createStation(OpType.BNE, 5, 5);
+
+check("BNE equal operands means not taken",
+        !unit.isTaken(station));
+
+// Branch evaluation must not create an unresolved branch.
+check("No unresolved branch created",
+        !unit.hasUnresolved());
+
+// Branch evaluation must not block instructions.
+check("Instructions remain unblocked",
+        !unit.issueIsBlocked());
+
+// Branch evaluation must not modify the predictor.
+boolean unchanged = true;
+
+for (int i = 0; i < unit.table().length; i++) {
+    if (unit.table()[i] != 2) {
+        unchanged = false;
+    }
+}
+
+check("Predictor counters remain unchanged",
+        unchanged);
+
+// Branch operands must be ready before evaluation.
+station.qj = "L1";
+
+boolean notReadyRejected = false;
+
+try {
+    unit.isTaken(station);
+} catch (IllegalStateException e) {
+    notReadyRejected = true;
+}
+
+check("Unready branch operands rejected",
+        notReadyRejected);
+
+// Non-branch operations must be rejected.
+station = createStation(OpType.ADDI, 5, 5);
+
+boolean invalidOpRejected = false;
+
+try {
+    unit.isTaken(station);
+} catch (IllegalStateException e) {
+    invalidOpRejected = true;
+}
+
+check("Invalid branch operation rejected",
+        invalidOpRejected);
+
         // Final test summary
         System.out.println("\n-------------------------");
         System.out.println("Passed: " + passed);
