@@ -1,0 +1,1945 @@
+===== Cycle 1 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 ADDI Vj=0 Vk=0 | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: F4=2 | F6=1 | R1=I1
+Cache:     empty  (hits 0, misses 0)
+Queue:     ADDI R2, R0, #32 ; L.D   F0, 0(R1) ; MUL.D F2, F0, F4 ; ADD.D F2, F2, F6 ; S.D   F2, 0(R1) ; ADDI  R1, R1, #8
+CDB:       empty
+  * Issued ADDI R1, R0, #0 into I1
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1         -      -
+
+===== Cycle 2 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 ADDI Vj=0 Vk=0 done=0 | I2 ADDI Vj=0 Vk=0
+Buffers:   L1 free | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: F4=2 | F6=1 | R1=I1 | R2=I2
+Cache:     empty  (hits 0, misses 0)
+Queue:     L.D   F0, 0(R1) ; MUL.D F2, F0, F4 ; ADD.D F2, F2, F6 ; S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Started ADDI R1, R0, #0 in I1 (1 cycles)
+  * Finished ADDI R1, R0, #0 in I1 = 0.0
+  * Issued ADDI R2, R0, #32 into I2
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      -
+  ADDI R2, R0, #32          1      2         -      -
+
+===== Cycle 3 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 free | I2 ADDI Vj=0 Vk=0 done=32
+Buffers:   L1 L_D M[0] WAITING | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: F0=L1 | F4=2 | F6=1 | R2=I2
+Cache:     empty  (hits 0, misses 0)
+Queue:     MUL.D F2, F0, F4 ; ADD.D F2, F2, F6 ; S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       I1 = 0
+  * I1 wrote 0.0 on the CDB (ADDI R1, R0, #0)
+  * Started ADDI R2, R0, #32 in I2 (1 cycles)
+  * Finished ADDI R2, R0, #32 in I2 = 32.0
+  * Issued L.D   F0, 0(R1) into L1
+  * L1: issued L.D   F0, 0(R1), address = 0 + 0 = 0 (block 0, offset 0)
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      -
+  L.D   F0, 0(R1)           1      3         -      -
+
+===== Cycle 4 =====
+Stations:  A1 free | A2 free | A3 free | M1 MUL_D Qj=L1 Vk=2 | M2 free | I1 free | I2 free
+Buffers:   L1 L_D M[0] ACCESS | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: F0=L1 | F2=M1 | F4=2 | F6=1 | R2=32
+Cache:     block 0  (hits 0, misses 1)
+Queue:     ADD.D F2, F2, F6 ; S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       I2 = 32
+  * I2 wrote 32.0 on the CDB (ADDI R2, R0, #32)
+  * Issued MUL.D F2, F0, F4 into M1
+  * L1: cache miss on block 0 (address 0), 13 cycle(s) = latency 2 + hit 1 + penalty 10
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3        4-      -
+  MUL.D F2, F0, F4          1      4         -      -
+
+===== Cycle 5 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 free | A3 free | M1 MUL_D Qj=L1 Vk=2 | M2 free | I1 free | I2 free
+Buffers:   L1 L_D M[0] ACCESS | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: F0=L1 | F2=A1 | F4=2 | F6=1 | R2=32
+Cache:     block 0  (hits 0, misses 1)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Issued ADD.D F2, F2, F6 into A1
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3        4-      -
+  MUL.D F2, F0, F4          1      4         -      -
+  ADD.D F2, F2, F6          1      5         -      -
+
+===== Cycle 6 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 free | A3 free | M1 MUL_D Qj=L1 Vk=2 | M2 free | I1 free | I2 free
+Buffers:   L1 L_D M[0] ACCESS | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: F0=L1 | F2=A1 | F4=2 | F6=1 | R2=32
+Cache:     block 0  (hits 0, misses 1)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Stall: S.D   F2, 0(R1) cannot issue (address clash with L1 (M[0..7]))
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3        4-      -
+  MUL.D F2, F0, F4          1      4         -      -
+  ADD.D F2, F2, F6          1      5         -      -
+
+===== Cycle 7 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 free | A3 free | M1 MUL_D Qj=L1 Vk=2 | M2 free | I1 free | I2 free
+Buffers:   L1 L_D M[0] ACCESS | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: F0=L1 | F2=A1 | F4=2 | F6=1 | R2=32
+Cache:     block 0  (hits 0, misses 1)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Stall: S.D   F2, 0(R1) cannot issue (address clash with L1 (M[0..7]))
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3        4-      -
+  MUL.D F2, F0, F4          1      4         -      -
+  ADD.D F2, F2, F6          1      5         -      -
+
+===== Cycle 8 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 free | A3 free | M1 MUL_D Qj=L1 Vk=2 | M2 free | I1 free | I2 free
+Buffers:   L1 L_D M[0] ACCESS | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: F0=L1 | F2=A1 | F4=2 | F6=1 | R2=32
+Cache:     block 0  (hits 0, misses 1)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Stall: S.D   F2, 0(R1) cannot issue (address clash with L1 (M[0..7]))
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3        4-      -
+  MUL.D F2, F0, F4          1      4         -      -
+  ADD.D F2, F2, F6          1      5         -      -
+
+===== Cycle 9 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 free | A3 free | M1 MUL_D Qj=L1 Vk=2 | M2 free | I1 free | I2 free
+Buffers:   L1 L_D M[0] ACCESS | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: F0=L1 | F2=A1 | F4=2 | F6=1 | R2=32
+Cache:     block 0  (hits 0, misses 1)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Stall: S.D   F2, 0(R1) cannot issue (address clash with L1 (M[0..7]))
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3        4-      -
+  MUL.D F2, F0, F4          1      4         -      -
+  ADD.D F2, F2, F6          1      5         -      -
+
+===== Cycle 10 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 free | A3 free | M1 MUL_D Qj=L1 Vk=2 | M2 free | I1 free | I2 free
+Buffers:   L1 L_D M[0] ACCESS | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: F0=L1 | F2=A1 | F4=2 | F6=1 | R2=32
+Cache:     block 0  (hits 0, misses 1)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Stall: S.D   F2, 0(R1) cannot issue (address clash with L1 (M[0..7]))
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3        4-      -
+  MUL.D F2, F0, F4          1      4         -      -
+  ADD.D F2, F2, F6          1      5         -      -
+
+===== Cycle 11 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 free | A3 free | M1 MUL_D Qj=L1 Vk=2 | M2 free | I1 free | I2 free
+Buffers:   L1 L_D M[0] ACCESS | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: F0=L1 | F2=A1 | F4=2 | F6=1 | R2=32
+Cache:     block 0  (hits 0, misses 1)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Stall: S.D   F2, 0(R1) cannot issue (address clash with L1 (M[0..7]))
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3        4-      -
+  MUL.D F2, F0, F4          1      4         -      -
+  ADD.D F2, F2, F6          1      5         -      -
+
+===== Cycle 12 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 free | A3 free | M1 MUL_D Qj=L1 Vk=2 | M2 free | I1 free | I2 free
+Buffers:   L1 L_D M[0] ACCESS | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: F0=L1 | F2=A1 | F4=2 | F6=1 | R2=32
+Cache:     block 0  (hits 0, misses 1)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Stall: S.D   F2, 0(R1) cannot issue (address clash with L1 (M[0..7]))
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3        4-      -
+  MUL.D F2, F0, F4          1      4         -      -
+  ADD.D F2, F2, F6          1      5         -      -
+
+===== Cycle 13 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 free | A3 free | M1 MUL_D Qj=L1 Vk=2 | M2 free | I1 free | I2 free
+Buffers:   L1 L_D M[0] ACCESS | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: F0=L1 | F2=A1 | F4=2 | F6=1 | R2=32
+Cache:     block 0  (hits 0, misses 1)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Stall: S.D   F2, 0(R1) cannot issue (address clash with L1 (M[0..7]))
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3        4-      -
+  MUL.D F2, F0, F4          1      4         -      -
+  ADD.D F2, F2, F6          1      5         -      -
+
+===== Cycle 14 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 free | A3 free | M1 MUL_D Qj=L1 Vk=2 | M2 free | I1 free | I2 free
+Buffers:   L1 L_D M[0] ACCESS | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: F0=L1 | F2=A1 | F4=2 | F6=1 | R2=32
+Cache:     block 0  (hits 0, misses 1)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Stall: S.D   F2, 0(R1) cannot issue (address clash with L1 (M[0..7]))
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3        4-      -
+  MUL.D F2, F0, F4          1      4         -      -
+  ADD.D F2, F2, F6          1      5         -      -
+
+===== Cycle 15 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 free | A3 free | M1 MUL_D Qj=L1 Vk=2 | M2 free | I1 free | I2 free
+Buffers:   L1 L_D M[0] ACCESS | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: F0=L1 | F2=A1 | F4=2 | F6=1 | R2=32
+Cache:     block 0  (hits 0, misses 1)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Stall: S.D   F2, 0(R1) cannot issue (address clash with L1 (M[0..7]))
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3        4-      -
+  MUL.D F2, F0, F4          1      4         -      -
+  ADD.D F2, F2, F6          1      5         -      -
+
+===== Cycle 16 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 free | A3 free | M1 MUL_D Qj=L1 Vk=2 | M2 free | I1 free | I2 free
+Buffers:   L1 L_D M[0] DONE | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: F0=L1 | F2=A1 | F4=2 | F6=1 | R2=32
+Cache:     block 0  (hits 0, misses 1)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Stall: S.D   F2, 0(R1) cannot issue (address clash with L1 (M[0..7]))
+  * L1: read 1.0 from M[0], waits for CDB
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16      -
+  MUL.D F2, F0, F4          1      4         -      -
+  ADD.D F2, F2, F6          1      5         -      -
+
+===== Cycle 17 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 free | A3 free | M1 MUL_D Vj=1 Vk=2 | M2 free | I1 free | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: F0=1 | F2=A1 | F4=2 | F6=1 | R2=32
+Cache:     block 0  (hits 0, misses 1)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       L1 = 1
+  * L1 wrote 1.0 on the CDB (L.D   F0, 0(R1))
+  * Stall: S.D   F2, 0(R1) cannot issue (address clash with L1 (writes back this cycle))
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4         -      -
+  ADD.D F2, F2, F6          1      5         -      -
+
+===== Cycle 18 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 free | A3 free | M1 MUL_D Vj=1 Vk=2 (9 left) | M2 free | I1 free | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 S_D M[0] WAITING Q=A1 | S2 free | S3 free
+Registers: F0=1 | F2=A1 | F4=2 | F6=1 | R2=32
+Cache:     block 0  (hits 0, misses 1)
+Queue:     ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Started MUL.D F2, F0, F4 in M1 (10 cycles)
+  * Issued S.D   F2, 0(R1) into S1
+  * S1: issued S.D   F2, 0(R1), address = 0 + 0 = 0 (block 0, offset 0)
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4       18-      -
+  ADD.D F2, F2, F6          1      5         -      -
+  S.D   F2, 0(R1)           1     18         -      -
+
+===== Cycle 19 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 free | A3 free | M1 MUL_D Vj=1 Vk=2 (8 left) | M2 free | I1 ADDI Vj=0 Vk=0 | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 S_D M[0] WAITING Q=A1 | S2 free | S3 free
+Registers: F0=1 | F2=A1 | F4=2 | F6=1 | R1=I1 | R2=32
+Cache:     block 0  (hits 0, misses 1)
+Queue:     BNE   R1, R2, LOOP
+CDB:       empty
+  * Issued ADDI  R1, R1, #8 into I1
+  * S1: waiting for value from A1
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4       18-      -
+  ADD.D F2, F2, F6          1      5         -      -
+  S.D   F2, 0(R1)           1     18         -      -
+  ADDI  R1, R1, #8          1     19         -      -
+
+===== Cycle 20 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 free | A3 free | M1 MUL_D Vj=1 Vk=2 (7 left) | M2 free | I1 ADDI Vj=0 Vk=0 done=8 | I2 BNE Qj=I1 Vk=32
+Buffers:   L1 free | L2 free | L3 free | S1 S_D M[0] WAITING Q=A1 | S2 free | S3 free
+Registers: F0=1 | F2=A1 | F4=2 | F6=1 | R1=I1 | R2=32
+Cache:     block 0  (hits 0, misses 1)
+Queue:     L.D   F0, 0(R1) ; MUL.D F2, F0, F4 ; ADD.D F2, F2, F6 ; S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Started ADDI  R1, R1, #8 in I1 (1 cycles)
+  * Finished ADDI  R1, R1, #8 in I1 = 8.0
+  * Issued BNE   R1, R2, LOOP into I2
+  * Predicted BNE   R1, R2, LOOP taken, fetching instruction 3; what follows is blocked until it resolves
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4       18-      -
+  ADD.D F2, F2, F6          1      5         -      -
+  S.D   F2, 0(R1)           1     18         -      -
+  ADDI  R1, R1, #8          1     19     20-20      -
+  BNE   R1, R2, LOOP        1     20         -      -
+
+===== Cycle 21 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 free | A3 free | M1 MUL_D Vj=1 Vk=2 (6 left) | M2 free | I1 free | I2 BNE Vj=8 Vk=32
+Buffers:   L1 L_D M[8] WAITING blocked | L2 free | L3 free | S1 S_D M[0] WAITING Q=A1 | S2 free | S3 free
+Registers: F0=L1 | F2=A1 | F4=2 | F6=1 | R1=8 | R2=32
+Cache:     block 0  (hits 0, misses 1)
+Queue:     MUL.D F2, F0, F4 ; ADD.D F2, F2, F6 ; S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       I1 = 8
+  * I1 wrote 8.0 on the CDB (ADDI  R1, R1, #8)
+  * Issued L.D   F0, 0(R1) into L1
+  * L1: issued L.D   F0, 0(R1), address = 0 + 8 = 8 (block 0, offset 8), blocked by branch
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4       18-      -
+  ADD.D F2, F2, F6          1      5         -      -
+  S.D   F2, 0(R1)           1     18         -      -
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20         -      -
+  L.D   F0, 0(R1)           2     21         -      -
+
+===== Cycle 22 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 free | A3 free | M1 MUL_D Vj=1 Vk=2 (5 left) | M2 MUL_D Qj=L1 Vk=2 | I1 free | I2 free
+Buffers:   L1 L_D M[8] WAITING | L2 free | L3 free | S1 S_D M[0] WAITING Q=A1 | S2 free | S3 free
+Registers: F0=L1 | F2=M2 | F4=2 | F6=1 | R1=8 | R2=32
+Cache:     block 0  (hits 0, misses 1)
+Queue:     ADD.D F2, F2, F6 ; S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Started BNE   R1, R2, LOOP in I2 (1 cycles)
+  * Finished BNE   R1, R2, LOOP in I2 = 1.0
+  * BNE   R1, R2, LOOP was taken: guess right, blocked instructions may start next cycle
+  * Issued MUL.D F2, F0, F4 into M2
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4       18-      -
+  ADD.D F2, F2, F6          1      5         -      -
+  S.D   F2, 0(R1)           1     18         -      -
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21         -      -
+  MUL.D F2, F0, F4          2     22         -      -
+
+===== Cycle 23 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 ADD_D Qj=M2 Vk=1 | A3 free | M1 MUL_D Vj=1 Vk=2 (4 left) | M2 MUL_D Qj=L1 Vk=2 | I1 free | I2 free
+Buffers:   L1 L_D M[8] ACCESS | L2 free | L3 free | S1 S_D M[0] WAITING Q=A1 | S2 free | S3 free
+Registers: F0=L1 | F2=A2 | F4=2 | F6=1 | R1=8 | R2=32
+Cache:     block 0  (hits 1, misses 1)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Issued ADD.D F2, F2, F6 into A2
+  * L1: cache hit on block 0 (address 8), 3 cycle(s) = latency 2 + hit 1
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4       18-      -
+  ADD.D F2, F2, F6          1      5         -      -
+  S.D   F2, 0(R1)           1     18         -      -
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21       23-      -
+  MUL.D F2, F0, F4          2     22         -      -
+  ADD.D F2, F2, F6          2     23         -      -
+
+===== Cycle 24 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 ADD_D Qj=M2 Vk=1 | A3 free | M1 MUL_D Vj=1 Vk=2 (3 left) | M2 MUL_D Qj=L1 Vk=2 | I1 free | I2 free
+Buffers:   L1 L_D M[8] ACCESS | L2 free | L3 free | S1 S_D M[0] WAITING Q=A1 | S2 free | S3 free
+Registers: F0=L1 | F2=A2 | F4=2 | F6=1 | R1=8 | R2=32
+Cache:     block 0  (hits 1, misses 1)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Stall: S.D   F2, 0(R1) cannot issue (address clash with L1 (M[8..15]))
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4       18-      -
+  ADD.D F2, F2, F6          1      5         -      -
+  S.D   F2, 0(R1)           1     18         -      -
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21       23-      -
+  MUL.D F2, F0, F4          2     22         -      -
+  ADD.D F2, F2, F6          2     23         -      -
+
+===== Cycle 25 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 ADD_D Qj=M2 Vk=1 | A3 free | M1 MUL_D Vj=1 Vk=2 (2 left) | M2 MUL_D Qj=L1 Vk=2 | I1 free | I2 free
+Buffers:   L1 L_D M[8] DONE | L2 free | L3 free | S1 S_D M[0] WAITING Q=A1 | S2 free | S3 free
+Registers: F0=L1 | F2=A2 | F4=2 | F6=1 | R1=8 | R2=32
+Cache:     block 0  (hits 1, misses 1)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Stall: S.D   F2, 0(R1) cannot issue (address clash with L1 (M[8..15]))
+  * L1: read 2.0 from M[8], waits for CDB
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4       18-      -
+  ADD.D F2, F2, F6          1      5         -      -
+  S.D   F2, 0(R1)           1     18         -      -
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25      -
+  MUL.D F2, F0, F4          2     22         -      -
+  ADD.D F2, F2, F6          2     23         -      -
+
+===== Cycle 26 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 ADD_D Qj=M2 Vk=1 | A3 free | M1 MUL_D Vj=1 Vk=2 (1 left) | M2 MUL_D Vj=2 Vk=2 | I1 free | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 S_D M[0] WAITING Q=A1 | S2 free | S3 free
+Registers: F0=2 | F2=A2 | F4=2 | F6=1 | R1=8 | R2=32
+Cache:     block 0  (hits 1, misses 1)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       L1 = 2
+  * L1 wrote 2.0 on the CDB (L.D   F0, 0(R1))
+  * Stall: S.D   F2, 0(R1) cannot issue (address clash with L1 (writes back this cycle))
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4       18-      -
+  ADD.D F2, F2, F6          1      5         -      -
+  S.D   F2, 0(R1)           1     18         -      -
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22         -      -
+  ADD.D F2, F2, F6          2     23         -      -
+
+===== Cycle 27 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 ADD_D Qj=M2 Vk=1 | A3 free | M1 MUL_D Vj=1 Vk=2 done=2 | M2 MUL_D Vj=2 Vk=2 (9 left) | I1 free | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 S_D M[0] WAITING Q=A1 | S2 S_D M[8] WAITING Q=A2 | S3 free
+Registers: F0=2 | F2=A2 | F4=2 | F6=1 | R1=8 | R2=32
+Cache:     block 0  (hits 1, misses 1)
+Queue:     ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Finished MUL.D F2, F0, F4 in M1 = 2.0
+  * Started MUL.D F2, F0, F4 in M2 (10 cycles)
+  * Issued S.D   F2, 0(R1) into S2
+  * S2: issued S.D   F2, 0(R1), address = 0 + 8 = 8 (block 0, offset 8)
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27      -
+  ADD.D F2, F2, F6          1      5         -      -
+  S.D   F2, 0(R1)           1     18         -      -
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22       27-      -
+  ADD.D F2, F2, F6          2     23         -      -
+  S.D   F2, 0(R1)           2     27         -      -
+
+===== Cycle 28 =====
+Stations:  A1 ADD_D Vj=2 Vk=1 | A2 ADD_D Qj=M2 Vk=1 | A3 free | M1 free | M2 MUL_D Vj=2 Vk=2 (8 left) | I1 ADDI Vj=8 Vk=0 | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 S_D M[0] WAITING Q=A1 | S2 S_D M[8] WAITING Q=A2 | S3 free
+Registers: F0=2 | F2=A2 | F4=2 | F6=1 | R1=I1 | R2=32
+Cache:     block 0  (hits 1, misses 1)
+Queue:     BNE   R1, R2, LOOP
+CDB:       M1 = 2
+  * M1 wrote 2.0 on the CDB (MUL.D F2, F0, F4)
+  * Issued ADDI  R1, R1, #8 into I1
+  * S2: waiting for value from A2
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5         -      -
+  S.D   F2, 0(R1)           1     18         -      -
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22       27-      -
+  ADD.D F2, F2, F6          2     23         -      -
+  S.D   F2, 0(R1)           2     27         -      -
+  ADDI  R1, R1, #8          2     28         -      -
+
+===== Cycle 29 =====
+Stations:  A1 ADD_D Vj=2 Vk=1 (1 left) | A2 ADD_D Qj=M2 Vk=1 | A3 free | M1 free | M2 MUL_D Vj=2 Vk=2 (7 left) | I1 ADDI Vj=8 Vk=0 done=16 | I2 BNE Qj=I1 Vk=32
+Buffers:   L1 free | L2 free | L3 free | S1 S_D M[0] WAITING Q=A1 | S2 S_D M[8] WAITING Q=A2 | S3 free
+Registers: F0=2 | F2=A2 | F4=2 | F6=1 | R1=I1 | R2=32
+Cache:     block 0  (hits 1, misses 1)
+Queue:     L.D   F0, 0(R1) ; MUL.D F2, F0, F4 ; ADD.D F2, F2, F6 ; S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Started ADD.D F2, F2, F6 in A1 (2 cycles)
+  * Started ADDI  R1, R1, #8 in I1 (1 cycles)
+  * Finished ADDI  R1, R1, #8 in I1 = 16.0
+  * Issued BNE   R1, R2, LOOP into I2
+  * Predicted BNE   R1, R2, LOOP taken, fetching instruction 3; what follows is blocked until it resolves
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5       29-      -
+  S.D   F2, 0(R1)           1     18         -      -
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22       27-      -
+  ADD.D F2, F2, F6          2     23         -      -
+  S.D   F2, 0(R1)           2     27         -      -
+  ADDI  R1, R1, #8          2     28     29-29      -
+  BNE   R1, R2, LOOP        2     29         -      -
+
+===== Cycle 30 =====
+Stations:  A1 ADD_D Vj=2 Vk=1 done=3 | A2 ADD_D Qj=M2 Vk=1 | A3 free | M1 free | M2 MUL_D Vj=2 Vk=2 (6 left) | I1 free | I2 BNE Vj=16 Vk=32
+Buffers:   L1 L_D M[16] WAITING blocked | L2 free | L3 free | S1 S_D M[0] WAITING Q=A1 | S2 S_D M[8] WAITING Q=A2 | S3 free
+Registers: F0=L1 | F2=A2 | F4=2 | F6=1 | R1=16 | R2=32
+Cache:     block 0  (hits 1, misses 1)
+Queue:     MUL.D F2, F0, F4 ; ADD.D F2, F2, F6 ; S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       I1 = 16
+  * I1 wrote 16.0 on the CDB (ADDI  R1, R1, #8)
+  * Finished ADD.D F2, F2, F6 in A1 = 3.0
+  * Issued L.D   F0, 0(R1) into L1
+  * L1: issued L.D   F0, 0(R1), address = 0 + 16 = 16 (block 1, offset 0), blocked by branch
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30      -
+  S.D   F2, 0(R1)           1     18         -      -
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22       27-      -
+  ADD.D F2, F2, F6          2     23         -      -
+  S.D   F2, 0(R1)           2     27         -      -
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29         -      -
+  L.D   F0, 0(R1)           3     30         -      -
+
+===== Cycle 31 =====
+Stations:  A1 free | A2 ADD_D Qj=M2 Vk=1 | A3 free | M1 MUL_D Qj=L1 Vk=2 | M2 MUL_D Vj=2 Vk=2 (5 left) | I1 free | I2 free
+Buffers:   L1 L_D M[16] WAITING | L2 free | L3 free | S1 S_D M[0] WAITING V=3 | S2 S_D M[8] WAITING Q=A2 | S3 free
+Registers: F0=L1 | F2=M1 | F4=2 | F6=1 | R1=16 | R2=32
+Cache:     block 0  (hits 1, misses 1)
+Queue:     ADD.D F2, F2, F6 ; S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       A1 = 3
+  * A1 wrote 3.0 on the CDB (ADD.D F2, F2, F6)
+  * Started BNE   R1, R2, LOOP in I2 (1 cycles)
+  * Finished BNE   R1, R2, LOOP in I2 = 1.0
+  * BNE   R1, R2, LOOP was taken: guess right, blocked instructions may start next cycle
+  * Issued MUL.D F2, F0, F4 into M1
+  * S1: value arrived this cycle
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18         -      -
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22       27-      -
+  ADD.D F2, F2, F6          2     23         -      -
+  S.D   F2, 0(R1)           2     27         -      -
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30         -      -
+  MUL.D F2, F0, F4          3     31         -      -
+
+===== Cycle 32 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 ADD_D Qj=M2 Vk=1 | A3 free | M1 MUL_D Qj=L1 Vk=2 | M2 MUL_D Vj=2 Vk=2 (4 left) | I1 free | I2 free
+Buffers:   L1 L_D M[16] ACCESS | L2 free | L3 free | S1 S_D M[0] ACCESS V=3 | S2 S_D M[8] WAITING Q=A2 | S3 free
+Registers: F0=L1 | F2=A1 | F4=2 | F6=1 | R1=16 | R2=32
+Cache:     block 0, block 1  (hits 2, misses 2)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Issued ADD.D F2, F2, F6 into A1
+  * S1: cache hit on block 0 (address 0), 3 cycle(s) = latency 2 + hit 1
+  * L1: cache miss on block 1 (address 16), 13 cycle(s) = latency 2 + hit 1 + penalty 10
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18       32-      -
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22       27-      -
+  ADD.D F2, F2, F6          2     23         -      -
+  S.D   F2, 0(R1)           2     27         -      -
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30       32-      -
+  MUL.D F2, F0, F4          3     31         -      -
+  ADD.D F2, F2, F6          3     32         -      -
+
+===== Cycle 33 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 ADD_D Qj=M2 Vk=1 | A3 free | M1 MUL_D Qj=L1 Vk=2 | M2 MUL_D Vj=2 Vk=2 (3 left) | I1 free | I2 free
+Buffers:   L1 L_D M[16] ACCESS | L2 free | L3 free | S1 S_D M[0] ACCESS V=3 | S2 S_D M[8] WAITING Q=A2 | S3 free
+Registers: F0=L1 | F2=A1 | F4=2 | F6=1 | R1=16 | R2=32
+Cache:     block 0, block 1  (hits 2, misses 2)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Stall: S.D   F2, 0(R1) cannot issue (address clash with L1 (M[16..23]))
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18       32-      -
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22       27-      -
+  ADD.D F2, F2, F6          2     23         -      -
+  S.D   F2, 0(R1)           2     27         -      -
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30       32-      -
+  MUL.D F2, F0, F4          3     31         -      -
+  ADD.D F2, F2, F6          3     32         -      -
+
+===== Cycle 34 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 ADD_D Qj=M2 Vk=1 | A3 free | M1 MUL_D Qj=L1 Vk=2 | M2 MUL_D Vj=2 Vk=2 (2 left) | I1 free | I2 free
+Buffers:   L1 L_D M[16] ACCESS | L2 free | L3 free | S1 S_D M[0] DONE V=3 | S2 S_D M[8] WAITING Q=A2 | S3 free
+Registers: F0=L1 | F2=A1 | F4=2 | F6=1 | R1=16 | R2=32
+Cache:     block 0, block 1  (hits 2, misses 2)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Stall: S.D   F2, 0(R1) cannot issue (address clash with L1 (M[16..23]))
+  * S1: access done, writes memory next cycle
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34      -
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22       27-      -
+  ADD.D F2, F2, F6          2     23         -      -
+  S.D   F2, 0(R1)           2     27         -      -
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30       32-      -
+  MUL.D F2, F0, F4          3     31         -      -
+  ADD.D F2, F2, F6          3     32         -      -
+
+===== Cycle 35 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 ADD_D Qj=M2 Vk=1 | A3 free | M1 MUL_D Qj=L1 Vk=2 | M2 MUL_D Vj=2 Vk=2 (1 left) | I1 free | I2 free
+Buffers:   L1 L_D M[16] ACCESS | L2 free | L3 free | S1 free | S2 S_D M[8] WAITING Q=A2 | S3 free
+Registers: F0=L1 | F2=A1 | F4=2 | F6=1 | R1=16 | R2=32
+Cache:     block 0, block 1  (hits 2, misses 2)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Stall: S.D   F2, 0(R1) cannot issue (address clash with L1 (M[16..23]))
+  * S1: wrote 3.0 to M[0]
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22       27-      -
+  ADD.D F2, F2, F6          2     23         -      -
+  S.D   F2, 0(R1)           2     27         -      -
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30       32-      -
+  MUL.D F2, F0, F4          3     31         -      -
+  ADD.D F2, F2, F6          3     32         -      -
+
+===== Cycle 36 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 ADD_D Qj=M2 Vk=1 | A3 free | M1 MUL_D Qj=L1 Vk=2 | M2 MUL_D Vj=2 Vk=2 done=4 | I1 free | I2 free
+Buffers:   L1 L_D M[16] ACCESS | L2 free | L3 free | S1 free | S2 S_D M[8] WAITING Q=A2 | S3 free
+Registers: F0=L1 | F2=A1 | F4=2 | F6=1 | R1=16 | R2=32
+Cache:     block 0, block 1  (hits 2, misses 2)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Finished MUL.D F2, F0, F4 in M2 = 4.0
+  * Stall: S.D   F2, 0(R1) cannot issue (address clash with L1 (M[16..23]))
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36      -
+  ADD.D F2, F2, F6          2     23         -      -
+  S.D   F2, 0(R1)           2     27         -      -
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30       32-      -
+  MUL.D F2, F0, F4          3     31         -      -
+  ADD.D F2, F2, F6          3     32         -      -
+
+===== Cycle 37 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 ADD_D Vj=4 Vk=1 | A3 free | M1 MUL_D Qj=L1 Vk=2 | M2 free | I1 free | I2 free
+Buffers:   L1 L_D M[16] ACCESS | L2 free | L3 free | S1 free | S2 S_D M[8] WAITING Q=A2 | S3 free
+Registers: F0=L1 | F2=A1 | F4=2 | F6=1 | R1=16 | R2=32
+Cache:     block 0, block 1  (hits 2, misses 2)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       M2 = 4
+  * M2 wrote 4.0 on the CDB (MUL.D F2, F0, F4)
+  * Stall: S.D   F2, 0(R1) cannot issue (address clash with L1 (M[16..23]))
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23         -      -
+  S.D   F2, 0(R1)           2     27         -      -
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30       32-      -
+  MUL.D F2, F0, F4          3     31         -      -
+  ADD.D F2, F2, F6          3     32         -      -
+
+===== Cycle 38 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 ADD_D Vj=4 Vk=1 (1 left) | A3 free | M1 MUL_D Qj=L1 Vk=2 | M2 free | I1 free | I2 free
+Buffers:   L1 L_D M[16] ACCESS | L2 free | L3 free | S1 free | S2 S_D M[8] WAITING Q=A2 | S3 free
+Registers: F0=L1 | F2=A1 | F4=2 | F6=1 | R1=16 | R2=32
+Cache:     block 0, block 1  (hits 2, misses 2)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Started ADD.D F2, F2, F6 in A2 (2 cycles)
+  * Stall: S.D   F2, 0(R1) cannot issue (address clash with L1 (M[16..23]))
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23       38-      -
+  S.D   F2, 0(R1)           2     27         -      -
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30       32-      -
+  MUL.D F2, F0, F4          3     31         -      -
+  ADD.D F2, F2, F6          3     32         -      -
+
+===== Cycle 39 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 ADD_D Vj=4 Vk=1 done=5 | A3 free | M1 MUL_D Qj=L1 Vk=2 | M2 free | I1 free | I2 free
+Buffers:   L1 L_D M[16] ACCESS | L2 free | L3 free | S1 free | S2 S_D M[8] WAITING Q=A2 | S3 free
+Registers: F0=L1 | F2=A1 | F4=2 | F6=1 | R1=16 | R2=32
+Cache:     block 0, block 1  (hits 2, misses 2)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Finished ADD.D F2, F2, F6 in A2 = 5.0
+  * Stall: S.D   F2, 0(R1) cannot issue (address clash with L1 (M[16..23]))
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23     38-39      -
+  S.D   F2, 0(R1)           2     27         -      -
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30       32-      -
+  MUL.D F2, F0, F4          3     31         -      -
+  ADD.D F2, F2, F6          3     32         -      -
+
+===== Cycle 40 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 free | A3 free | M1 MUL_D Qj=L1 Vk=2 | M2 free | I1 free | I2 free
+Buffers:   L1 L_D M[16] ACCESS | L2 free | L3 free | S1 free | S2 S_D M[8] WAITING V=5 | S3 free
+Registers: F0=L1 | F2=A1 | F4=2 | F6=1 | R1=16 | R2=32
+Cache:     block 0, block 1  (hits 2, misses 2)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       A2 = 5
+  * A2 wrote 5.0 on the CDB (ADD.D F2, F2, F6)
+  * Stall: S.D   F2, 0(R1) cannot issue (address clash with L1 (M[16..23]))
+  * S2: value arrived this cycle
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23     38-39     40
+  S.D   F2, 0(R1)           2     27         -      -
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30       32-      -
+  MUL.D F2, F0, F4          3     31         -      -
+  ADD.D F2, F2, F6          3     32         -      -
+
+===== Cycle 41 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 free | A3 free | M1 MUL_D Qj=L1 Vk=2 | M2 free | I1 free | I2 free
+Buffers:   L1 L_D M[16] ACCESS | L2 free | L3 free | S1 free | S2 S_D M[8] ACCESS V=5 | S3 free
+Registers: F0=L1 | F2=A1 | F4=2 | F6=1 | R1=16 | R2=32
+Cache:     block 0, block 1  (hits 3, misses 2)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Stall: S.D   F2, 0(R1) cannot issue (address clash with L1 (M[16..23]))
+  * S2: cache hit on block 0 (address 8), 3 cycle(s) = latency 2 + hit 1
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23     38-39     40
+  S.D   F2, 0(R1)           2     27       41-      -
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30       32-      -
+  MUL.D F2, F0, F4          3     31         -      -
+  ADD.D F2, F2, F6          3     32         -      -
+
+===== Cycle 42 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 free | A3 free | M1 MUL_D Qj=L1 Vk=2 | M2 free | I1 free | I2 free
+Buffers:   L1 L_D M[16] ACCESS | L2 free | L3 free | S1 free | S2 S_D M[8] ACCESS V=5 | S3 free
+Registers: F0=L1 | F2=A1 | F4=2 | F6=1 | R1=16 | R2=32
+Cache:     block 0, block 1  (hits 3, misses 2)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Stall: S.D   F2, 0(R1) cannot issue (address clash with L1 (M[16..23]))
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23     38-39     40
+  S.D   F2, 0(R1)           2     27       41-      -
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30       32-      -
+  MUL.D F2, F0, F4          3     31         -      -
+  ADD.D F2, F2, F6          3     32         -      -
+
+===== Cycle 43 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 free | A3 free | M1 MUL_D Qj=L1 Vk=2 | M2 free | I1 free | I2 free
+Buffers:   L1 L_D M[16] ACCESS | L2 free | L3 free | S1 free | S2 S_D M[8] DONE V=5 | S3 free
+Registers: F0=L1 | F2=A1 | F4=2 | F6=1 | R1=16 | R2=32
+Cache:     block 0, block 1  (hits 3, misses 2)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Stall: S.D   F2, 0(R1) cannot issue (address clash with L1 (M[16..23]))
+  * S2: access done, writes memory next cycle
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23     38-39     40
+  S.D   F2, 0(R1)           2     27     41-43      -
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30       32-      -
+  MUL.D F2, F0, F4          3     31         -      -
+  ADD.D F2, F2, F6          3     32         -      -
+
+===== Cycle 44 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 free | A3 free | M1 MUL_D Qj=L1 Vk=2 | M2 free | I1 free | I2 free
+Buffers:   L1 L_D M[16] DONE | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: F0=L1 | F2=A1 | F4=2 | F6=1 | R1=16 | R2=32
+Cache:     block 0, block 1  (hits 3, misses 2)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Stall: S.D   F2, 0(R1) cannot issue (address clash with L1 (M[16..23]))
+  * S2: wrote 5.0 to M[8]
+  * L1: read 3.0 from M[16], waits for CDB
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23     38-39     40
+  S.D   F2, 0(R1)           2     27     41-43     44
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30     32-44      -
+  MUL.D F2, F0, F4          3     31         -      -
+  ADD.D F2, F2, F6          3     32         -      -
+
+===== Cycle 45 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 free | A3 free | M1 MUL_D Vj=3 Vk=2 | M2 free | I1 free | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: F0=3 | F2=A1 | F4=2 | F6=1 | R1=16 | R2=32
+Cache:     block 0, block 1  (hits 3, misses 2)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       L1 = 3
+  * L1 wrote 3.0 on the CDB (L.D   F0, 0(R1))
+  * Stall: S.D   F2, 0(R1) cannot issue (address clash with L1 (writes back this cycle))
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23     38-39     40
+  S.D   F2, 0(R1)           2     27     41-43     44
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30     32-44     45
+  MUL.D F2, F0, F4          3     31         -      -
+  ADD.D F2, F2, F6          3     32         -      -
+
+===== Cycle 46 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 free | A3 free | M1 MUL_D Vj=3 Vk=2 (9 left) | M2 free | I1 free | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 S_D M[16] WAITING Q=A1 | S2 free | S3 free
+Registers: F0=3 | F2=A1 | F4=2 | F6=1 | R1=16 | R2=32
+Cache:     block 0, block 1  (hits 3, misses 2)
+Queue:     ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Started MUL.D F2, F0, F4 in M1 (10 cycles)
+  * Issued S.D   F2, 0(R1) into S1
+  * S1: issued S.D   F2, 0(R1), address = 0 + 16 = 16 (block 1, offset 0)
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23     38-39     40
+  S.D   F2, 0(R1)           2     27     41-43     44
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30     32-44     45
+  MUL.D F2, F0, F4          3     31       46-      -
+  ADD.D F2, F2, F6          3     32         -      -
+  S.D   F2, 0(R1)           3     46         -      -
+
+===== Cycle 47 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 free | A3 free | M1 MUL_D Vj=3 Vk=2 (8 left) | M2 free | I1 ADDI Vj=16 Vk=0 | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 S_D M[16] WAITING Q=A1 | S2 free | S3 free
+Registers: F0=3 | F2=A1 | F4=2 | F6=1 | R1=I1 | R2=32
+Cache:     block 0, block 1  (hits 3, misses 2)
+Queue:     BNE   R1, R2, LOOP
+CDB:       empty
+  * Issued ADDI  R1, R1, #8 into I1
+  * S1: waiting for value from A1
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23     38-39     40
+  S.D   F2, 0(R1)           2     27     41-43     44
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30     32-44     45
+  MUL.D F2, F0, F4          3     31       46-      -
+  ADD.D F2, F2, F6          3     32         -      -
+  S.D   F2, 0(R1)           3     46         -      -
+  ADDI  R1, R1, #8          3     47         -      -
+
+===== Cycle 48 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 free | A3 free | M1 MUL_D Vj=3 Vk=2 (7 left) | M2 free | I1 ADDI Vj=16 Vk=0 done=24 | I2 BNE Qj=I1 Vk=32
+Buffers:   L1 free | L2 free | L3 free | S1 S_D M[16] WAITING Q=A1 | S2 free | S3 free
+Registers: F0=3 | F2=A1 | F4=2 | F6=1 | R1=I1 | R2=32
+Cache:     block 0, block 1  (hits 3, misses 2)
+Queue:     L.D   F0, 0(R1) ; MUL.D F2, F0, F4 ; ADD.D F2, F2, F6 ; S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Started ADDI  R1, R1, #8 in I1 (1 cycles)
+  * Finished ADDI  R1, R1, #8 in I1 = 24.0
+  * Issued BNE   R1, R2, LOOP into I2
+  * Predicted BNE   R1, R2, LOOP taken, fetching instruction 3; what follows is blocked until it resolves
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23     38-39     40
+  S.D   F2, 0(R1)           2     27     41-43     44
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30     32-44     45
+  MUL.D F2, F0, F4          3     31       46-      -
+  ADD.D F2, F2, F6          3     32         -      -
+  S.D   F2, 0(R1)           3     46         -      -
+  ADDI  R1, R1, #8          3     47     48-48      -
+  BNE   R1, R2, LOOP        3     48         -      -
+
+===== Cycle 49 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 free | A3 free | M1 MUL_D Vj=3 Vk=2 (6 left) | M2 free | I1 free | I2 BNE Vj=24 Vk=32
+Buffers:   L1 L_D M[24] WAITING blocked | L2 free | L3 free | S1 S_D M[16] WAITING Q=A1 | S2 free | S3 free
+Registers: F0=L1 | F2=A1 | F4=2 | F6=1 | R1=24 | R2=32
+Cache:     block 0, block 1  (hits 3, misses 2)
+Queue:     MUL.D F2, F0, F4 ; ADD.D F2, F2, F6 ; S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       I1 = 24
+  * I1 wrote 24.0 on the CDB (ADDI  R1, R1, #8)
+  * Issued L.D   F0, 0(R1) into L1
+  * L1: issued L.D   F0, 0(R1), address = 0 + 24 = 24 (block 1, offset 8), blocked by branch
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23     38-39     40
+  S.D   F2, 0(R1)           2     27     41-43     44
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30     32-44     45
+  MUL.D F2, F0, F4          3     31       46-      -
+  ADD.D F2, F2, F6          3     32         -      -
+  S.D   F2, 0(R1)           3     46         -      -
+  ADDI  R1, R1, #8          3     47     48-48     49
+  BNE   R1, R2, LOOP        3     48         -      -
+  L.D   F0, 0(R1)           4     49         -      -
+
+===== Cycle 50 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 free | A3 free | M1 MUL_D Vj=3 Vk=2 (5 left) | M2 MUL_D Qj=L1 Vk=2 | I1 free | I2 free
+Buffers:   L1 L_D M[24] WAITING | L2 free | L3 free | S1 S_D M[16] WAITING Q=A1 | S2 free | S3 free
+Registers: F0=L1 | F2=M2 | F4=2 | F6=1 | R1=24 | R2=32
+Cache:     block 0, block 1  (hits 3, misses 2)
+Queue:     ADD.D F2, F2, F6 ; S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Started BNE   R1, R2, LOOP in I2 (1 cycles)
+  * Finished BNE   R1, R2, LOOP in I2 = 1.0
+  * BNE   R1, R2, LOOP was taken: guess right, blocked instructions may start next cycle
+  * Issued MUL.D F2, F0, F4 into M2
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23     38-39     40
+  S.D   F2, 0(R1)           2     27     41-43     44
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30     32-44     45
+  MUL.D F2, F0, F4          3     31       46-      -
+  ADD.D F2, F2, F6          3     32         -      -
+  S.D   F2, 0(R1)           3     46         -      -
+  ADDI  R1, R1, #8          3     47     48-48     49
+  BNE   R1, R2, LOOP        3     48     50-50      -
+  L.D   F0, 0(R1)           4     49         -      -
+  MUL.D F2, F0, F4          4     50         -      -
+
+===== Cycle 51 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 ADD_D Qj=M2 Vk=1 | A3 free | M1 MUL_D Vj=3 Vk=2 (4 left) | M2 MUL_D Qj=L1 Vk=2 | I1 free | I2 free
+Buffers:   L1 L_D M[24] ACCESS | L2 free | L3 free | S1 S_D M[16] WAITING Q=A1 | S2 free | S3 free
+Registers: F0=L1 | F2=A2 | F4=2 | F6=1 | R1=24 | R2=32
+Cache:     block 0, block 1  (hits 4, misses 2)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Issued ADD.D F2, F2, F6 into A2
+  * L1: cache hit on block 1 (address 24), 3 cycle(s) = latency 2 + hit 1
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23     38-39     40
+  S.D   F2, 0(R1)           2     27     41-43     44
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30     32-44     45
+  MUL.D F2, F0, F4          3     31       46-      -
+  ADD.D F2, F2, F6          3     32         -      -
+  S.D   F2, 0(R1)           3     46         -      -
+  ADDI  R1, R1, #8          3     47     48-48     49
+  BNE   R1, R2, LOOP        3     48     50-50      -
+  L.D   F0, 0(R1)           4     49       51-      -
+  MUL.D F2, F0, F4          4     50         -      -
+  ADD.D F2, F2, F6          4     51         -      -
+
+===== Cycle 52 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 ADD_D Qj=M2 Vk=1 | A3 free | M1 MUL_D Vj=3 Vk=2 (3 left) | M2 MUL_D Qj=L1 Vk=2 | I1 free | I2 free
+Buffers:   L1 L_D M[24] ACCESS | L2 free | L3 free | S1 S_D M[16] WAITING Q=A1 | S2 free | S3 free
+Registers: F0=L1 | F2=A2 | F4=2 | F6=1 | R1=24 | R2=32
+Cache:     block 0, block 1  (hits 4, misses 2)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Stall: S.D   F2, 0(R1) cannot issue (address clash with L1 (M[24..31]))
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23     38-39     40
+  S.D   F2, 0(R1)           2     27     41-43     44
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30     32-44     45
+  MUL.D F2, F0, F4          3     31       46-      -
+  ADD.D F2, F2, F6          3     32         -      -
+  S.D   F2, 0(R1)           3     46         -      -
+  ADDI  R1, R1, #8          3     47     48-48     49
+  BNE   R1, R2, LOOP        3     48     50-50      -
+  L.D   F0, 0(R1)           4     49       51-      -
+  MUL.D F2, F0, F4          4     50         -      -
+  ADD.D F2, F2, F6          4     51         -      -
+
+===== Cycle 53 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 ADD_D Qj=M2 Vk=1 | A3 free | M1 MUL_D Vj=3 Vk=2 (2 left) | M2 MUL_D Qj=L1 Vk=2 | I1 free | I2 free
+Buffers:   L1 L_D M[24] DONE | L2 free | L3 free | S1 S_D M[16] WAITING Q=A1 | S2 free | S3 free
+Registers: F0=L1 | F2=A2 | F4=2 | F6=1 | R1=24 | R2=32
+Cache:     block 0, block 1  (hits 4, misses 2)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Stall: S.D   F2, 0(R1) cannot issue (address clash with L1 (M[24..31]))
+  * L1: read 4.0 from M[24], waits for CDB
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23     38-39     40
+  S.D   F2, 0(R1)           2     27     41-43     44
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30     32-44     45
+  MUL.D F2, F0, F4          3     31       46-      -
+  ADD.D F2, F2, F6          3     32         -      -
+  S.D   F2, 0(R1)           3     46         -      -
+  ADDI  R1, R1, #8          3     47     48-48     49
+  BNE   R1, R2, LOOP        3     48     50-50      -
+  L.D   F0, 0(R1)           4     49     51-53      -
+  MUL.D F2, F0, F4          4     50         -      -
+  ADD.D F2, F2, F6          4     51         -      -
+
+===== Cycle 54 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 ADD_D Qj=M2 Vk=1 | A3 free | M1 MUL_D Vj=3 Vk=2 (1 left) | M2 MUL_D Vj=4 Vk=2 | I1 free | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 S_D M[16] WAITING Q=A1 | S2 free | S3 free
+Registers: F0=4 | F2=A2 | F4=2 | F6=1 | R1=24 | R2=32
+Cache:     block 0, block 1  (hits 4, misses 2)
+Queue:     S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       L1 = 4
+  * L1 wrote 4.0 on the CDB (L.D   F0, 0(R1))
+  * Stall: S.D   F2, 0(R1) cannot issue (address clash with L1 (writes back this cycle))
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23     38-39     40
+  S.D   F2, 0(R1)           2     27     41-43     44
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30     32-44     45
+  MUL.D F2, F0, F4          3     31       46-      -
+  ADD.D F2, F2, F6          3     32         -      -
+  S.D   F2, 0(R1)           3     46         -      -
+  ADDI  R1, R1, #8          3     47     48-48     49
+  BNE   R1, R2, LOOP        3     48     50-50      -
+  L.D   F0, 0(R1)           4     49     51-53     54
+  MUL.D F2, F0, F4          4     50         -      -
+  ADD.D F2, F2, F6          4     51         -      -
+
+===== Cycle 55 =====
+Stations:  A1 ADD_D Qj=M1 Vk=1 | A2 ADD_D Qj=M2 Vk=1 | A3 free | M1 MUL_D Vj=3 Vk=2 done=6 | M2 MUL_D Vj=4 Vk=2 (9 left) | I1 free | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 S_D M[16] WAITING Q=A1 | S2 S_D M[24] WAITING Q=A2 | S3 free
+Registers: F0=4 | F2=A2 | F4=2 | F6=1 | R1=24 | R2=32
+Cache:     block 0, block 1  (hits 4, misses 2)
+Queue:     ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Finished MUL.D F2, F0, F4 in M1 = 6.0
+  * Started MUL.D F2, F0, F4 in M2 (10 cycles)
+  * Issued S.D   F2, 0(R1) into S2
+  * S2: issued S.D   F2, 0(R1), address = 0 + 24 = 24 (block 1, offset 8)
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23     38-39     40
+  S.D   F2, 0(R1)           2     27     41-43     44
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30     32-44     45
+  MUL.D F2, F0, F4          3     31     46-55      -
+  ADD.D F2, F2, F6          3     32         -      -
+  S.D   F2, 0(R1)           3     46         -      -
+  ADDI  R1, R1, #8          3     47     48-48     49
+  BNE   R1, R2, LOOP        3     48     50-50      -
+  L.D   F0, 0(R1)           4     49     51-53     54
+  MUL.D F2, F0, F4          4     50       55-      -
+  ADD.D F2, F2, F6          4     51         -      -
+  S.D   F2, 0(R1)           4     55         -      -
+
+===== Cycle 56 =====
+Stations:  A1 ADD_D Vj=6 Vk=1 | A2 ADD_D Qj=M2 Vk=1 | A3 free | M1 free | M2 MUL_D Vj=4 Vk=2 (8 left) | I1 ADDI Vj=24 Vk=0 | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 S_D M[16] WAITING Q=A1 | S2 S_D M[24] WAITING Q=A2 | S3 free
+Registers: F0=4 | F2=A2 | F4=2 | F6=1 | R1=I1 | R2=32
+Cache:     block 0, block 1  (hits 4, misses 2)
+Queue:     BNE   R1, R2, LOOP
+CDB:       M1 = 6
+  * M1 wrote 6.0 on the CDB (MUL.D F2, F0, F4)
+  * Issued ADDI  R1, R1, #8 into I1
+  * S2: waiting for value from A2
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23     38-39     40
+  S.D   F2, 0(R1)           2     27     41-43     44
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30     32-44     45
+  MUL.D F2, F0, F4          3     31     46-55     56
+  ADD.D F2, F2, F6          3     32         -      -
+  S.D   F2, 0(R1)           3     46         -      -
+  ADDI  R1, R1, #8          3     47     48-48     49
+  BNE   R1, R2, LOOP        3     48     50-50      -
+  L.D   F0, 0(R1)           4     49     51-53     54
+  MUL.D F2, F0, F4          4     50       55-      -
+  ADD.D F2, F2, F6          4     51         -      -
+  S.D   F2, 0(R1)           4     55         -      -
+  ADDI  R1, R1, #8          4     56         -      -
+
+===== Cycle 57 =====
+Stations:  A1 ADD_D Vj=6 Vk=1 (1 left) | A2 ADD_D Qj=M2 Vk=1 | A3 free | M1 free | M2 MUL_D Vj=4 Vk=2 (7 left) | I1 ADDI Vj=24 Vk=0 done=32 | I2 BNE Qj=I1 Vk=32
+Buffers:   L1 free | L2 free | L3 free | S1 S_D M[16] WAITING Q=A1 | S2 S_D M[24] WAITING Q=A2 | S3 free
+Registers: F0=4 | F2=A2 | F4=2 | F6=1 | R1=I1 | R2=32
+Cache:     block 0, block 1  (hits 4, misses 2)
+Queue:     L.D   F0, 0(R1) ; MUL.D F2, F0, F4 ; ADD.D F2, F2, F6 ; S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       empty
+  * Started ADD.D F2, F2, F6 in A1 (2 cycles)
+  * Started ADDI  R1, R1, #8 in I1 (1 cycles)
+  * Finished ADDI  R1, R1, #8 in I1 = 32.0
+  * Issued BNE   R1, R2, LOOP into I2
+  * Predicted BNE   R1, R2, LOOP taken, fetching instruction 3; what follows is blocked until it resolves
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23     38-39     40
+  S.D   F2, 0(R1)           2     27     41-43     44
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30     32-44     45
+  MUL.D F2, F0, F4          3     31     46-55     56
+  ADD.D F2, F2, F6          3     32       57-      -
+  S.D   F2, 0(R1)           3     46         -      -
+  ADDI  R1, R1, #8          3     47     48-48     49
+  BNE   R1, R2, LOOP        3     48     50-50      -
+  L.D   F0, 0(R1)           4     49     51-53     54
+  MUL.D F2, F0, F4          4     50       55-      -
+  ADD.D F2, F2, F6          4     51         -      -
+  S.D   F2, 0(R1)           4     55         -      -
+  ADDI  R1, R1, #8          4     56     57-57      -
+  BNE   R1, R2, LOOP        4     57         -      -
+
+===== Cycle 58 =====
+Stations:  A1 ADD_D Vj=6 Vk=1 done=7 | A2 ADD_D Qj=M2 Vk=1 | A3 free | M1 free | M2 MUL_D Vj=4 Vk=2 (6 left) | I1 free | I2 BNE Vj=32 Vk=32
+Buffers:   L1 L_D M[32] WAITING blocked | L2 free | L3 free | S1 S_D M[16] WAITING Q=A1 | S2 S_D M[24] WAITING Q=A2 | S3 free
+Registers: F0=L1 | F2=A2 | F4=2 | F6=1 | R1=32 | R2=32
+Cache:     block 0, block 1  (hits 4, misses 2)
+Queue:     MUL.D F2, F0, F4 ; ADD.D F2, F2, F6 ; S.D   F2, 0(R1) ; ADDI  R1, R1, #8 ; BNE   R1, R2, LOOP
+CDB:       I1 = 32
+  * I1 wrote 32.0 on the CDB (ADDI  R1, R1, #8)
+  * Finished ADD.D F2, F2, F6 in A1 = 7.0
+  * Issued L.D   F0, 0(R1) into L1
+  * L1: issued L.D   F0, 0(R1), address = 0 + 32 = 32 (block 2, offset 0), blocked by branch
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23     38-39     40
+  S.D   F2, 0(R1)           2     27     41-43     44
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30     32-44     45
+  MUL.D F2, F0, F4          3     31     46-55     56
+  ADD.D F2, F2, F6          3     32     57-58      -
+  S.D   F2, 0(R1)           3     46         -      -
+  ADDI  R1, R1, #8          3     47     48-48     49
+  BNE   R1, R2, LOOP        3     48     50-50      -
+  L.D   F0, 0(R1)           4     49     51-53     54
+  MUL.D F2, F0, F4          4     50       55-      -
+  ADD.D F2, F2, F6          4     51         -      -
+  S.D   F2, 0(R1)           4     55         -      -
+  ADDI  R1, R1, #8          4     56     57-57     58
+  BNE   R1, R2, LOOP        4     57         -      -
+  L.D   F0, 0(R1)           5     58         -      -
+
+===== Cycle 59 =====
+Stations:  A1 free | A2 ADD_D Qj=M2 Vk=1 | A3 free | M1 free | M2 MUL_D Vj=4 Vk=2 (5 left) | I1 free | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 S_D M[16] WAITING V=7 | S2 S_D M[24] WAITING Q=A2 | S3 free
+Registers: F0=4 | F2=A2 | F4=2 | F6=1 | R1=32 | R2=32
+Cache:     block 0, block 1  (hits 4, misses 2)
+Queue:     empty
+CDB:       A1 = 7
+  * A1 wrote 7.0 on the CDB (ADD.D F2, F2, F6)
+  * Started BNE   R1, R2, LOOP in I2 (1 cycles)
+  * Finished BNE   R1, R2, LOOP in I2 = 0.0
+  * BNE   R1, R2, LOOP was not taken: guess WRONG, registers restored, fetch restarts at instruction 9 next cycle
+  * S1: value arrived this cycle
+  * L1: flushed
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23     38-39     40
+  S.D   F2, 0(R1)           2     27     41-43     44
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30     32-44     45
+  MUL.D F2, F0, F4          3     31     46-55     56
+  ADD.D F2, F2, F6          3     32     57-58     59
+  S.D   F2, 0(R1)           3     46         -      -
+  ADDI  R1, R1, #8          3     47     48-48     49
+  BNE   R1, R2, LOOP        3     48     50-50      -
+  L.D   F0, 0(R1)           4     49     51-53     54
+  MUL.D F2, F0, F4          4     50       55-      -
+  ADD.D F2, F2, F6          4     51         -      -
+  S.D   F2, 0(R1)           4     55         -      -
+  ADDI  R1, R1, #8          4     56     57-57     58
+  BNE   R1, R2, LOOP        4     57     59-59      -
+  L.D   F0, 0(R1)           5     58         -      -  FLUSHED
+
+===== Cycle 60 =====
+Stations:  A1 free | A2 ADD_D Qj=M2 Vk=1 | A3 free | M1 free | M2 MUL_D Vj=4 Vk=2 (4 left) | I1 free | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 S_D M[16] ACCESS V=7 | S2 S_D M[24] WAITING Q=A2 | S3 free
+Registers: F0=4 | F2=A2 | F4=2 | F6=1 | R1=32 | R2=32
+Cache:     block 0, block 1  (hits 5, misses 2)
+Queue:     empty
+CDB:       empty
+  * S1: cache hit on block 1 (address 16), 3 cycle(s) = latency 2 + hit 1
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23     38-39     40
+  S.D   F2, 0(R1)           2     27     41-43     44
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30     32-44     45
+  MUL.D F2, F0, F4          3     31     46-55     56
+  ADD.D F2, F2, F6          3     32     57-58     59
+  S.D   F2, 0(R1)           3     46       60-      -
+  ADDI  R1, R1, #8          3     47     48-48     49
+  BNE   R1, R2, LOOP        3     48     50-50      -
+  L.D   F0, 0(R1)           4     49     51-53     54
+  MUL.D F2, F0, F4          4     50       55-      -
+  ADD.D F2, F2, F6          4     51         -      -
+  S.D   F2, 0(R1)           4     55         -      -
+  ADDI  R1, R1, #8          4     56     57-57     58
+  BNE   R1, R2, LOOP        4     57     59-59      -
+  L.D   F0, 0(R1)           5     58         -      -  FLUSHED
+
+===== Cycle 61 =====
+Stations:  A1 free | A2 ADD_D Qj=M2 Vk=1 | A3 free | M1 free | M2 MUL_D Vj=4 Vk=2 (3 left) | I1 free | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 S_D M[16] ACCESS V=7 | S2 S_D M[24] WAITING Q=A2 | S3 free
+Registers: F0=4 | F2=A2 | F4=2 | F6=1 | R1=32 | R2=32
+Cache:     block 0, block 1  (hits 5, misses 2)
+Queue:     empty
+CDB:       empty
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23     38-39     40
+  S.D   F2, 0(R1)           2     27     41-43     44
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30     32-44     45
+  MUL.D F2, F0, F4          3     31     46-55     56
+  ADD.D F2, F2, F6          3     32     57-58     59
+  S.D   F2, 0(R1)           3     46       60-      -
+  ADDI  R1, R1, #8          3     47     48-48     49
+  BNE   R1, R2, LOOP        3     48     50-50      -
+  L.D   F0, 0(R1)           4     49     51-53     54
+  MUL.D F2, F0, F4          4     50       55-      -
+  ADD.D F2, F2, F6          4     51         -      -
+  S.D   F2, 0(R1)           4     55         -      -
+  ADDI  R1, R1, #8          4     56     57-57     58
+  BNE   R1, R2, LOOP        4     57     59-59      -
+  L.D   F0, 0(R1)           5     58         -      -  FLUSHED
+
+===== Cycle 62 =====
+Stations:  A1 free | A2 ADD_D Qj=M2 Vk=1 | A3 free | M1 free | M2 MUL_D Vj=4 Vk=2 (2 left) | I1 free | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 S_D M[16] DONE V=7 | S2 S_D M[24] WAITING Q=A2 | S3 free
+Registers: F0=4 | F2=A2 | F4=2 | F6=1 | R1=32 | R2=32
+Cache:     block 0, block 1  (hits 5, misses 2)
+Queue:     empty
+CDB:       empty
+  * S1: access done, writes memory next cycle
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23     38-39     40
+  S.D   F2, 0(R1)           2     27     41-43     44
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30     32-44     45
+  MUL.D F2, F0, F4          3     31     46-55     56
+  ADD.D F2, F2, F6          3     32     57-58     59
+  S.D   F2, 0(R1)           3     46     60-62      -
+  ADDI  R1, R1, #8          3     47     48-48     49
+  BNE   R1, R2, LOOP        3     48     50-50      -
+  L.D   F0, 0(R1)           4     49     51-53     54
+  MUL.D F2, F0, F4          4     50       55-      -
+  ADD.D F2, F2, F6          4     51         -      -
+  S.D   F2, 0(R1)           4     55         -      -
+  ADDI  R1, R1, #8          4     56     57-57     58
+  BNE   R1, R2, LOOP        4     57     59-59      -
+  L.D   F0, 0(R1)           5     58         -      -  FLUSHED
+
+===== Cycle 63 =====
+Stations:  A1 free | A2 ADD_D Qj=M2 Vk=1 | A3 free | M1 free | M2 MUL_D Vj=4 Vk=2 (1 left) | I1 free | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 free | S2 S_D M[24] WAITING Q=A2 | S3 free
+Registers: F0=4 | F2=A2 | F4=2 | F6=1 | R1=32 | R2=32
+Cache:     block 0, block 1  (hits 5, misses 2)
+Queue:     empty
+CDB:       empty
+  * S1: wrote 7.0 to M[16]
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23     38-39     40
+  S.D   F2, 0(R1)           2     27     41-43     44
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30     32-44     45
+  MUL.D F2, F0, F4          3     31     46-55     56
+  ADD.D F2, F2, F6          3     32     57-58     59
+  S.D   F2, 0(R1)           3     46     60-62     63
+  ADDI  R1, R1, #8          3     47     48-48     49
+  BNE   R1, R2, LOOP        3     48     50-50      -
+  L.D   F0, 0(R1)           4     49     51-53     54
+  MUL.D F2, F0, F4          4     50       55-      -
+  ADD.D F2, F2, F6          4     51         -      -
+  S.D   F2, 0(R1)           4     55         -      -
+  ADDI  R1, R1, #8          4     56     57-57     58
+  BNE   R1, R2, LOOP        4     57     59-59      -
+  L.D   F0, 0(R1)           5     58         -      -  FLUSHED
+
+===== Cycle 64 =====
+Stations:  A1 free | A2 ADD_D Qj=M2 Vk=1 | A3 free | M1 free | M2 MUL_D Vj=4 Vk=2 done=8 | I1 free | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 free | S2 S_D M[24] WAITING Q=A2 | S3 free
+Registers: F0=4 | F2=A2 | F4=2 | F6=1 | R1=32 | R2=32
+Cache:     block 0, block 1  (hits 5, misses 2)
+Queue:     empty
+CDB:       empty
+  * Finished MUL.D F2, F0, F4 in M2 = 8.0
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23     38-39     40
+  S.D   F2, 0(R1)           2     27     41-43     44
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30     32-44     45
+  MUL.D F2, F0, F4          3     31     46-55     56
+  ADD.D F2, F2, F6          3     32     57-58     59
+  S.D   F2, 0(R1)           3     46     60-62     63
+  ADDI  R1, R1, #8          3     47     48-48     49
+  BNE   R1, R2, LOOP        3     48     50-50      -
+  L.D   F0, 0(R1)           4     49     51-53     54
+  MUL.D F2, F0, F4          4     50     55-64      -
+  ADD.D F2, F2, F6          4     51         -      -
+  S.D   F2, 0(R1)           4     55         -      -
+  ADDI  R1, R1, #8          4     56     57-57     58
+  BNE   R1, R2, LOOP        4     57     59-59      -
+  L.D   F0, 0(R1)           5     58         -      -  FLUSHED
+
+===== Cycle 65 =====
+Stations:  A1 free | A2 ADD_D Vj=8 Vk=1 | A3 free | M1 free | M2 free | I1 free | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 free | S2 S_D M[24] WAITING Q=A2 | S3 free
+Registers: F0=4 | F2=A2 | F4=2 | F6=1 | R1=32 | R2=32
+Cache:     block 0, block 1  (hits 5, misses 2)
+Queue:     empty
+CDB:       M2 = 8
+  * M2 wrote 8.0 on the CDB (MUL.D F2, F0, F4)
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23     38-39     40
+  S.D   F2, 0(R1)           2     27     41-43     44
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30     32-44     45
+  MUL.D F2, F0, F4          3     31     46-55     56
+  ADD.D F2, F2, F6          3     32     57-58     59
+  S.D   F2, 0(R1)           3     46     60-62     63
+  ADDI  R1, R1, #8          3     47     48-48     49
+  BNE   R1, R2, LOOP        3     48     50-50      -
+  L.D   F0, 0(R1)           4     49     51-53     54
+  MUL.D F2, F0, F4          4     50     55-64     65
+  ADD.D F2, F2, F6          4     51         -      -
+  S.D   F2, 0(R1)           4     55         -      -
+  ADDI  R1, R1, #8          4     56     57-57     58
+  BNE   R1, R2, LOOP        4     57     59-59      -
+  L.D   F0, 0(R1)           5     58         -      -  FLUSHED
+
+===== Cycle 66 =====
+Stations:  A1 free | A2 ADD_D Vj=8 Vk=1 (1 left) | A3 free | M1 free | M2 free | I1 free | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 free | S2 S_D M[24] WAITING Q=A2 | S3 free
+Registers: F0=4 | F2=A2 | F4=2 | F6=1 | R1=32 | R2=32
+Cache:     block 0, block 1  (hits 5, misses 2)
+Queue:     empty
+CDB:       empty
+  * Started ADD.D F2, F2, F6 in A2 (2 cycles)
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23     38-39     40
+  S.D   F2, 0(R1)           2     27     41-43     44
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30     32-44     45
+  MUL.D F2, F0, F4          3     31     46-55     56
+  ADD.D F2, F2, F6          3     32     57-58     59
+  S.D   F2, 0(R1)           3     46     60-62     63
+  ADDI  R1, R1, #8          3     47     48-48     49
+  BNE   R1, R2, LOOP        3     48     50-50      -
+  L.D   F0, 0(R1)           4     49     51-53     54
+  MUL.D F2, F0, F4          4     50     55-64     65
+  ADD.D F2, F2, F6          4     51       66-      -
+  S.D   F2, 0(R1)           4     55         -      -
+  ADDI  R1, R1, #8          4     56     57-57     58
+  BNE   R1, R2, LOOP        4     57     59-59      -
+  L.D   F0, 0(R1)           5     58         -      -  FLUSHED
+
+===== Cycle 67 =====
+Stations:  A1 free | A2 ADD_D Vj=8 Vk=1 done=9 | A3 free | M1 free | M2 free | I1 free | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 free | S2 S_D M[24] WAITING Q=A2 | S3 free
+Registers: F0=4 | F2=A2 | F4=2 | F6=1 | R1=32 | R2=32
+Cache:     block 0, block 1  (hits 5, misses 2)
+Queue:     empty
+CDB:       empty
+  * Finished ADD.D F2, F2, F6 in A2 = 9.0
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23     38-39     40
+  S.D   F2, 0(R1)           2     27     41-43     44
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30     32-44     45
+  MUL.D F2, F0, F4          3     31     46-55     56
+  ADD.D F2, F2, F6          3     32     57-58     59
+  S.D   F2, 0(R1)           3     46     60-62     63
+  ADDI  R1, R1, #8          3     47     48-48     49
+  BNE   R1, R2, LOOP        3     48     50-50      -
+  L.D   F0, 0(R1)           4     49     51-53     54
+  MUL.D F2, F0, F4          4     50     55-64     65
+  ADD.D F2, F2, F6          4     51     66-67      -
+  S.D   F2, 0(R1)           4     55         -      -
+  ADDI  R1, R1, #8          4     56     57-57     58
+  BNE   R1, R2, LOOP        4     57     59-59      -
+  L.D   F0, 0(R1)           5     58         -      -  FLUSHED
+
+===== Cycle 68 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 free | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 free | S2 S_D M[24] WAITING V=9 | S3 free
+Registers: F0=4 | F2=9 | F4=2 | F6=1 | R1=32 | R2=32
+Cache:     block 0, block 1  (hits 5, misses 2)
+Queue:     empty
+CDB:       A2 = 9
+  * A2 wrote 9.0 on the CDB (ADD.D F2, F2, F6)
+  * S2: value arrived this cycle
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23     38-39     40
+  S.D   F2, 0(R1)           2     27     41-43     44
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30     32-44     45
+  MUL.D F2, F0, F4          3     31     46-55     56
+  ADD.D F2, F2, F6          3     32     57-58     59
+  S.D   F2, 0(R1)           3     46     60-62     63
+  ADDI  R1, R1, #8          3     47     48-48     49
+  BNE   R1, R2, LOOP        3     48     50-50      -
+  L.D   F0, 0(R1)           4     49     51-53     54
+  MUL.D F2, F0, F4          4     50     55-64     65
+  ADD.D F2, F2, F6          4     51     66-67     68
+  S.D   F2, 0(R1)           4     55         -      -
+  ADDI  R1, R1, #8          4     56     57-57     58
+  BNE   R1, R2, LOOP        4     57     59-59      -
+  L.D   F0, 0(R1)           5     58         -      -  FLUSHED
+
+===== Cycle 69 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 free | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 free | S2 S_D M[24] ACCESS V=9 | S3 free
+Registers: F0=4 | F2=9 | F4=2 | F6=1 | R1=32 | R2=32
+Cache:     block 0, block 1  (hits 6, misses 2)
+Queue:     empty
+CDB:       empty
+  * S2: cache hit on block 1 (address 24), 3 cycle(s) = latency 2 + hit 1
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23     38-39     40
+  S.D   F2, 0(R1)           2     27     41-43     44
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30     32-44     45
+  MUL.D F2, F0, F4          3     31     46-55     56
+  ADD.D F2, F2, F6          3     32     57-58     59
+  S.D   F2, 0(R1)           3     46     60-62     63
+  ADDI  R1, R1, #8          3     47     48-48     49
+  BNE   R1, R2, LOOP        3     48     50-50      -
+  L.D   F0, 0(R1)           4     49     51-53     54
+  MUL.D F2, F0, F4          4     50     55-64     65
+  ADD.D F2, F2, F6          4     51     66-67     68
+  S.D   F2, 0(R1)           4     55       69-      -
+  ADDI  R1, R1, #8          4     56     57-57     58
+  BNE   R1, R2, LOOP        4     57     59-59      -
+  L.D   F0, 0(R1)           5     58         -      -  FLUSHED
+
+===== Cycle 70 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 free | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 free | S2 S_D M[24] ACCESS V=9 | S3 free
+Registers: F0=4 | F2=9 | F4=2 | F6=1 | R1=32 | R2=32
+Cache:     block 0, block 1  (hits 6, misses 2)
+Queue:     empty
+CDB:       empty
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23     38-39     40
+  S.D   F2, 0(R1)           2     27     41-43     44
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30     32-44     45
+  MUL.D F2, F0, F4          3     31     46-55     56
+  ADD.D F2, F2, F6          3     32     57-58     59
+  S.D   F2, 0(R1)           3     46     60-62     63
+  ADDI  R1, R1, #8          3     47     48-48     49
+  BNE   R1, R2, LOOP        3     48     50-50      -
+  L.D   F0, 0(R1)           4     49     51-53     54
+  MUL.D F2, F0, F4          4     50     55-64     65
+  ADD.D F2, F2, F6          4     51     66-67     68
+  S.D   F2, 0(R1)           4     55       69-      -
+  ADDI  R1, R1, #8          4     56     57-57     58
+  BNE   R1, R2, LOOP        4     57     59-59      -
+  L.D   F0, 0(R1)           5     58         -      -  FLUSHED
+
+===== Cycle 71 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 free | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 free | S2 S_D M[24] DONE V=9 | S3 free
+Registers: F0=4 | F2=9 | F4=2 | F6=1 | R1=32 | R2=32
+Cache:     block 0, block 1  (hits 6, misses 2)
+Queue:     empty
+CDB:       empty
+  * S2: access done, writes memory next cycle
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23     38-39     40
+  S.D   F2, 0(R1)           2     27     41-43     44
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30     32-44     45
+  MUL.D F2, F0, F4          3     31     46-55     56
+  ADD.D F2, F2, F6          3     32     57-58     59
+  S.D   F2, 0(R1)           3     46     60-62     63
+  ADDI  R1, R1, #8          3     47     48-48     49
+  BNE   R1, R2, LOOP        3     48     50-50      -
+  L.D   F0, 0(R1)           4     49     51-53     54
+  MUL.D F2, F0, F4          4     50     55-64     65
+  ADD.D F2, F2, F6          4     51     66-67     68
+  S.D   F2, 0(R1)           4     55     69-71      -
+  ADDI  R1, R1, #8          4     56     57-57     58
+  BNE   R1, R2, LOOP        4     57     59-59      -
+  L.D   F0, 0(R1)           5     58         -      -  FLUSHED
+
+===== Cycle 72 (finished) =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 free | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: F0=4 | F2=9 | F4=2 | F6=1 | R1=32 | R2=32
+Cache:     block 0, block 1  (hits 6, misses 2)
+Queue:     empty
+CDB:       empty
+  * S2: wrote 9.0 to M[24]
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #0           1      1       2-2      3
+  ADDI R2, R0, #32          1      2       3-3      4
+  L.D   F0, 0(R1)           1      3      4-16     17
+  MUL.D F2, F0, F4          1      4     18-27     28
+  ADD.D F2, F2, F6          1      5     29-30     31
+  S.D   F2, 0(R1)           1     18     32-34     35
+  ADDI  R1, R1, #8          1     19     20-20     21
+  BNE   R1, R2, LOOP        1     20     22-22      -
+  L.D   F0, 0(R1)           2     21     23-25     26
+  MUL.D F2, F0, F4          2     22     27-36     37
+  ADD.D F2, F2, F6          2     23     38-39     40
+  S.D   F2, 0(R1)           2     27     41-43     44
+  ADDI  R1, R1, #8          2     28     29-29     30
+  BNE   R1, R2, LOOP        2     29     31-31      -
+  L.D   F0, 0(R1)           3     30     32-44     45
+  MUL.D F2, F0, F4          3     31     46-55     56
+  ADD.D F2, F2, F6          3     32     57-58     59
+  S.D   F2, 0(R1)           3     46     60-62     63
+  ADDI  R1, R1, #8          3     47     48-48     49
+  BNE   R1, R2, LOOP        3     48     50-50      -
+  L.D   F0, 0(R1)           4     49     51-53     54
+  MUL.D F2, F0, F4          4     50     55-64     65
+  ADD.D F2, F2, F6          4     51     66-67     68
+  S.D   F2, 0(R1)           4     55     69-71     72
+  ADDI  R1, R1, #8          4     56     57-57     58
+  BNE   R1, R2, LOOP        4     57     59-59      -
+  L.D   F0, 0(R1)           5     58         -      -  FLUSHED
+

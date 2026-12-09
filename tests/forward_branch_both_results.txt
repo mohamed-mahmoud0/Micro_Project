@@ -1,0 +1,179 @@
+===== Cycle 1 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 ADDI Vj=0 Vk=0 | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: R1=I1
+Cache:     empty  (hits 0, misses 0)
+Queue:     ADDI R2, R0, #5 ; BEQ R1, R2, SKIP ; ADDI R3, R0, #100 ; ADDI R4, R0, #10 ; BNE R1, R2, END ; ADDI R5, R0, #20
+CDB:       empty
+  * Issued ADDI R1, R0, #5 into I1
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #5           1      1         -      -
+
+===== Cycle 2 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 ADDI Vj=0 Vk=0 done=5 | I2 ADDI Vj=0 Vk=0
+Buffers:   L1 free | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: R1=I1 | R2=I2
+Cache:     empty  (hits 0, misses 0)
+Queue:     BEQ R1, R2, SKIP ; ADDI R3, R0, #100 ; ADDI R4, R0, #10 ; BNE R1, R2, END ; ADDI R5, R0, #20 ; ADDI R6, R0, #30
+CDB:       empty
+  * Started ADDI R1, R0, #5 in I1 (1 cycles)
+  * Finished ADDI R1, R0, #5 in I1 = 5.0
+  * Issued ADDI R2, R0, #5 into I2
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #5           1      1       2-2      -
+  ADDI R2, R0, #5           1      2         -      -
+
+===== Cycle 3 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 free | I2 ADDI Vj=0 Vk=0 done=5
+Buffers:   L1 free | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: R1=5 | R2=I2
+Cache:     empty  (hits 0, misses 0)
+Queue:     BEQ R1, R2, SKIP ; ADDI R3, R0, #100 ; ADDI R4, R0, #10 ; BNE R1, R2, END ; ADDI R5, R0, #20 ; ADDI R6, R0, #30
+CDB:       I1 = 5
+  * I1 wrote 5.0 on the CDB (ADDI R1, R0, #5)
+  * Started ADDI R2, R0, #5 in I2 (1 cycles)
+  * Finished ADDI R2, R0, #5 in I2 = 5.0
+  * Stall: no free INT station for BEQ R1, R2, SKIP
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #5           1      1       2-2      3
+  ADDI R2, R0, #5           1      2       3-3      -
+
+===== Cycle 4 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 BEQ Vj=5 Vk=5 | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: R1=5 | R2=5
+Cache:     empty  (hits 0, misses 0)
+Queue:     ADDI R4, R0, #10 ; BNE R1, R2, END ; ADDI R5, R0, #20 ; ADDI R6, R0, #30
+CDB:       I2 = 5
+  * I2 wrote 5.0 on the CDB (ADDI R2, R0, #5)
+  * Issued BEQ R1, R2, SKIP into I1
+  * Predicted BEQ R1, R2, SKIP taken, fetching instruction 5; what follows is blocked until it resolves
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #5           1      1       2-2      3
+  ADDI R2, R0, #5           1      2       3-3      4
+  BEQ R1, R2, SKIP          1      4         -      -
+
+===== Cycle 5 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 free | I2 ADDI Vj=0 Vk=0
+Buffers:   L1 free | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: R1=5 | R2=5 | R4=I2
+Cache:     empty  (hits 0, misses 0)
+Queue:     BNE R1, R2, END ; ADDI R5, R0, #20 ; ADDI R6, R0, #30
+CDB:       empty
+  * Started BEQ R1, R2, SKIP in I1 (1 cycles)
+  * Finished BEQ R1, R2, SKIP in I1 = 1.0
+  * BEQ R1, R2, SKIP was taken: guess right, blocked instructions may start next cycle
+  * Issued ADDI R4, R0, #10 into I2
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #5           1      1       2-2      3
+  ADDI R2, R0, #5           1      2       3-3      4
+  BEQ R1, R2, SKIP          1      4       5-5      -
+  ADDI R4, R0, #10          1      5         -      -
+
+===== Cycle 6 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 BNE Vj=5 Vk=5 | I2 ADDI Vj=0 Vk=0 done=10
+Buffers:   L1 free | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: R1=5 | R2=5 | R4=I2
+Cache:     empty  (hits 0, misses 0)
+Queue:     ADDI R6, R0, #30
+CDB:       empty
+  * Started ADDI R4, R0, #10 in I2 (1 cycles)
+  * Finished ADDI R4, R0, #10 in I2 = 10.0
+  * Issued BNE R1, R2, END into I1
+  * Predicted BNE R1, R2, END taken, fetching instruction 8; what follows is blocked until it resolves
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #5           1      1       2-2      3
+  ADDI R2, R0, #5           1      2       3-3      4
+  BEQ R1, R2, SKIP          1      4       5-5      -
+  ADDI R4, R0, #10          1      5       6-6      -
+  BNE R1, R2, END           1      6         -      -
+
+===== Cycle 7 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 free | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: R1=5 | R2=5 | R4=10
+Cache:     empty  (hits 0, misses 0)
+Queue:     ADDI R5, R0, #20 ; ADDI R6, R0, #30
+CDB:       I2 = 10
+  * I2 wrote 10.0 on the CDB (ADDI R4, R0, #10)
+  * Started BNE R1, R2, END in I1 (1 cycles)
+  * Finished BNE R1, R2, END in I1 = 0.0
+  * BNE R1, R2, END was not taken: guess WRONG, registers restored, fetch restarts at instruction 7 next cycle
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #5           1      1       2-2      3
+  ADDI R2, R0, #5           1      2       3-3      4
+  BEQ R1, R2, SKIP          1      4       5-5      -
+  ADDI R4, R0, #10          1      5       6-6      7
+  BNE R1, R2, END           1      6       7-7      -
+
+===== Cycle 8 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 ADDI Vj=0 Vk=0 | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: R1=5 | R2=5 | R4=10 | R5=I1
+Cache:     empty  (hits 0, misses 0)
+Queue:     ADDI R6, R0, #30
+CDB:       empty
+  * Issued ADDI R5, R0, #20 into I1
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #5           1      1       2-2      3
+  ADDI R2, R0, #5           1      2       3-3      4
+  BEQ R1, R2, SKIP          1      4       5-5      -
+  ADDI R4, R0, #10          1      5       6-6      7
+  BNE R1, R2, END           1      6       7-7      -
+  ADDI R5, R0, #20          1      8         -      -
+
+===== Cycle 9 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 ADDI Vj=0 Vk=0 done=20 | I2 ADDI Vj=0 Vk=0
+Buffers:   L1 free | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: R1=5 | R2=5 | R4=10 | R5=I1 | R6=I2
+Cache:     empty  (hits 0, misses 0)
+Queue:     empty
+CDB:       empty
+  * Started ADDI R5, R0, #20 in I1 (1 cycles)
+  * Finished ADDI R5, R0, #20 in I1 = 20.0
+  * Issued ADDI R6, R0, #30 into I2
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #5           1      1       2-2      3
+  ADDI R2, R0, #5           1      2       3-3      4
+  BEQ R1, R2, SKIP          1      4       5-5      -
+  ADDI R4, R0, #10          1      5       6-6      7
+  BNE R1, R2, END           1      6       7-7      -
+  ADDI R5, R0, #20          1      8       9-9      -
+  ADDI R6, R0, #30          1      9         -      -
+
+===== Cycle 10 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 free | I2 ADDI Vj=0 Vk=0 done=30
+Buffers:   L1 free | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: R1=5 | R2=5 | R4=10 | R5=20 | R6=I2
+Cache:     empty  (hits 0, misses 0)
+Queue:     empty
+CDB:       I1 = 20
+  * I1 wrote 20.0 on the CDB (ADDI R5, R0, #20)
+  * Started ADDI R6, R0, #30 in I2 (1 cycles)
+  * Finished ADDI R6, R0, #30 in I2 = 30.0
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #5           1      1       2-2      3
+  ADDI R2, R0, #5           1      2       3-3      4
+  BEQ R1, R2, SKIP          1      4       5-5      -
+  ADDI R4, R0, #10          1      5       6-6      7
+  BNE R1, R2, END           1      6       7-7      -
+  ADDI R5, R0, #20          1      8       9-9     10
+  ADDI R6, R0, #30          1      9     10-10      -
+
+===== Cycle 11 (finished) =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 free | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: R1=5 | R2=5 | R4=10 | R5=20 | R6=30
+Cache:     empty  (hits 0, misses 0)
+Queue:     empty
+CDB:       I2 = 30
+  * I2 wrote 30.0 on the CDB (ADDI R6, R0, #30)
+  instruction            iter  issue   execute  write
+  ADDI R1, R0, #5           1      1       2-2      3
+  ADDI R2, R0, #5           1      2       3-3      4
+  BEQ R1, R2, SKIP          1      4       5-5      -
+  ADDI R4, R0, #10          1      5       6-6      7
+  BNE R1, R2, END           1      6       7-7      -
+  ADDI R5, R0, #20          1      8       9-9     10
+  ADDI R6, R0, #30          1      9     10-10     11
+

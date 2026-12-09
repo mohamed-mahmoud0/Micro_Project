@@ -1,0 +1,300 @@
+===== Cycle 1 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 free | I2 free
+Buffers:   L1 LW M[0] WAITING | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: R1=L1
+Cache:     empty  (hits 0, misses 0)
+Queue:     BNE R1, R1, TARGET ; ADDI R2, R0, #10 ; ADDI R3, R0, #20 ; ADDI R4, R0, #30
+CDB:       empty
+  * Issued LW R1, 0(R0) into L1
+  * L1: issued LW R1, 0(R0), address = 0 + 0 = 0 (block 0, offset 0)
+  instruction            iter  issue   execute  write
+  LW R1, 0(R0)              1      1         -      -
+
+===== Cycle 2 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 BNE Qj=L1 Qk=L1 | I2 free
+Buffers:   L1 LW M[0] ACCESS | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: R1=L1
+Cache:     block 0  (hits 0, misses 1)
+Queue:     ADDI R4, R0, #30
+CDB:       empty
+  * Issued BNE R1, R1, TARGET into I1
+  * Predicted BNE R1, R1, TARGET taken, fetching instruction 5; what follows is blocked until it resolves
+  * L1: cache miss on block 0 (address 0), 13 cycle(s) = latency 2 + hit 1 + penalty 10
+  instruction            iter  issue   execute  write
+  LW R1, 0(R0)              1      1        2-      -
+  BNE R1, R1, TARGET        1      2         -      -
+
+===== Cycle 3 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 BNE Qj=L1 Qk=L1 | I2 ADDI Vj=0 Vk=0 blocked
+Buffers:   L1 LW M[0] ACCESS | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: R1=L1 | R4=I2
+Cache:     block 0  (hits 0, misses 1)
+Queue:     empty
+CDB:       empty
+  * Issued ADDI R4, R0, #30 into I2
+  instruction            iter  issue   execute  write
+  LW R1, 0(R0)              1      1        2-      -
+  BNE R1, R1, TARGET        1      2         -      -
+  ADDI R4, R0, #30          1      3         -      -
+
+===== Cycle 4 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 BNE Qj=L1 Qk=L1 | I2 ADDI Vj=0 Vk=0 blocked
+Buffers:   L1 LW M[0] ACCESS | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: R1=L1 | R4=I2
+Cache:     block 0  (hits 0, misses 1)
+Queue:     empty
+CDB:       empty
+  instruction            iter  issue   execute  write
+  LW R1, 0(R0)              1      1        2-      -
+  BNE R1, R1, TARGET        1      2         -      -
+  ADDI R4, R0, #30          1      3         -      -
+
+===== Cycle 5 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 BNE Qj=L1 Qk=L1 | I2 ADDI Vj=0 Vk=0 blocked
+Buffers:   L1 LW M[0] ACCESS | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: R1=L1 | R4=I2
+Cache:     block 0  (hits 0, misses 1)
+Queue:     empty
+CDB:       empty
+  instruction            iter  issue   execute  write
+  LW R1, 0(R0)              1      1        2-      -
+  BNE R1, R1, TARGET        1      2         -      -
+  ADDI R4, R0, #30          1      3         -      -
+
+===== Cycle 6 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 BNE Qj=L1 Qk=L1 | I2 ADDI Vj=0 Vk=0 blocked
+Buffers:   L1 LW M[0] ACCESS | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: R1=L1 | R4=I2
+Cache:     block 0  (hits 0, misses 1)
+Queue:     empty
+CDB:       empty
+  instruction            iter  issue   execute  write
+  LW R1, 0(R0)              1      1        2-      -
+  BNE R1, R1, TARGET        1      2         -      -
+  ADDI R4, R0, #30          1      3         -      -
+
+===== Cycle 7 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 BNE Qj=L1 Qk=L1 | I2 ADDI Vj=0 Vk=0 blocked
+Buffers:   L1 LW M[0] ACCESS | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: R1=L1 | R4=I2
+Cache:     block 0  (hits 0, misses 1)
+Queue:     empty
+CDB:       empty
+  instruction            iter  issue   execute  write
+  LW R1, 0(R0)              1      1        2-      -
+  BNE R1, R1, TARGET        1      2         -      -
+  ADDI R4, R0, #30          1      3         -      -
+
+===== Cycle 8 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 BNE Qj=L1 Qk=L1 | I2 ADDI Vj=0 Vk=0 blocked
+Buffers:   L1 LW M[0] ACCESS | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: R1=L1 | R4=I2
+Cache:     block 0  (hits 0, misses 1)
+Queue:     empty
+CDB:       empty
+  instruction            iter  issue   execute  write
+  LW R1, 0(R0)              1      1        2-      -
+  BNE R1, R1, TARGET        1      2         -      -
+  ADDI R4, R0, #30          1      3         -      -
+
+===== Cycle 9 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 BNE Qj=L1 Qk=L1 | I2 ADDI Vj=0 Vk=0 blocked
+Buffers:   L1 LW M[0] ACCESS | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: R1=L1 | R4=I2
+Cache:     block 0  (hits 0, misses 1)
+Queue:     empty
+CDB:       empty
+  instruction            iter  issue   execute  write
+  LW R1, 0(R0)              1      1        2-      -
+  BNE R1, R1, TARGET        1      2         -      -
+  ADDI R4, R0, #30          1      3         -      -
+
+===== Cycle 10 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 BNE Qj=L1 Qk=L1 | I2 ADDI Vj=0 Vk=0 blocked
+Buffers:   L1 LW M[0] ACCESS | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: R1=L1 | R4=I2
+Cache:     block 0  (hits 0, misses 1)
+Queue:     empty
+CDB:       empty
+  instruction            iter  issue   execute  write
+  LW R1, 0(R0)              1      1        2-      -
+  BNE R1, R1, TARGET        1      2         -      -
+  ADDI R4, R0, #30          1      3         -      -
+
+===== Cycle 11 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 BNE Qj=L1 Qk=L1 | I2 ADDI Vj=0 Vk=0 blocked
+Buffers:   L1 LW M[0] ACCESS | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: R1=L1 | R4=I2
+Cache:     block 0  (hits 0, misses 1)
+Queue:     empty
+CDB:       empty
+  instruction            iter  issue   execute  write
+  LW R1, 0(R0)              1      1        2-      -
+  BNE R1, R1, TARGET        1      2         -      -
+  ADDI R4, R0, #30          1      3         -      -
+
+===== Cycle 12 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 BNE Qj=L1 Qk=L1 | I2 ADDI Vj=0 Vk=0 blocked
+Buffers:   L1 LW M[0] ACCESS | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: R1=L1 | R4=I2
+Cache:     block 0  (hits 0, misses 1)
+Queue:     empty
+CDB:       empty
+  instruction            iter  issue   execute  write
+  LW R1, 0(R0)              1      1        2-      -
+  BNE R1, R1, TARGET        1      2         -      -
+  ADDI R4, R0, #30          1      3         -      -
+
+===== Cycle 13 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 BNE Qj=L1 Qk=L1 | I2 ADDI Vj=0 Vk=0 blocked
+Buffers:   L1 LW M[0] ACCESS | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: R1=L1 | R4=I2
+Cache:     block 0  (hits 0, misses 1)
+Queue:     empty
+CDB:       empty
+  instruction            iter  issue   execute  write
+  LW R1, 0(R0)              1      1        2-      -
+  BNE R1, R1, TARGET        1      2         -      -
+  ADDI R4, R0, #30          1      3         -      -
+
+===== Cycle 14 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 BNE Qj=L1 Qk=L1 | I2 ADDI Vj=0 Vk=0 blocked
+Buffers:   L1 LW M[0] DONE | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: R1=L1 | R4=I2
+Cache:     block 0  (hits 0, misses 1)
+Queue:     empty
+CDB:       empty
+  * L1: read 0.0 from M[0], waits for CDB
+  instruction            iter  issue   execute  write
+  LW R1, 0(R0)              1      1      2-14      -
+  BNE R1, R1, TARGET        1      2         -      -
+  ADDI R4, R0, #30          1      3         -      -
+
+===== Cycle 15 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 BNE Vj=0 Vk=0 | I2 ADDI Vj=0 Vk=0 blocked
+Buffers:   L1 free | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: R4=I2
+Cache:     block 0  (hits 0, misses 1)
+Queue:     empty
+CDB:       L1 = 0
+  * L1 wrote 0.0 on the CDB (LW R1, 0(R0))
+  instruction            iter  issue   execute  write
+  LW R1, 0(R0)              1      1      2-14     15
+  BNE R1, R1, TARGET        1      2         -      -
+  ADDI R4, R0, #30          1      3         -      -
+
+===== Cycle 16 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 free | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: all 0
+Cache:     block 0  (hits 0, misses 1)
+Queue:     ADDI R2, R0, #10 ; ADDI R3, R0, #20 ; ADDI R4, R0, #30
+CDB:       empty
+  * Started BNE R1, R1, TARGET in I1 (1 cycles)
+  * Finished BNE R1, R1, TARGET in I1 = 0.0
+  * Flushed ADDI R4, R0, #30 from I2
+  * BNE R1, R1, TARGET was not taken: guess WRONG, registers restored, fetch restarts at instruction 3 next cycle
+  instruction            iter  issue   execute  write
+  LW R1, 0(R0)              1      1      2-14     15
+  BNE R1, R1, TARGET        1      2     16-16      -
+  ADDI R4, R0, #30          1      3         -      -  FLUSHED
+
+===== Cycle 17 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 ADDI Vj=0 Vk=0 | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: R2=I1
+Cache:     block 0  (hits 0, misses 1)
+Queue:     ADDI R3, R0, #20 ; ADDI R4, R0, #30
+CDB:       empty
+  * Issued ADDI R2, R0, #10 into I1
+  instruction            iter  issue   execute  write
+  LW R1, 0(R0)              1      1      2-14     15
+  BNE R1, R1, TARGET        1      2     16-16      -
+  ADDI R4, R0, #30          1      3         -      -  FLUSHED
+  ADDI R2, R0, #10          1     17         -      -
+
+===== Cycle 18 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 ADDI Vj=0 Vk=0 done=10 | I2 ADDI Vj=0 Vk=0
+Buffers:   L1 free | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: R2=I1 | R3=I2
+Cache:     block 0  (hits 0, misses 1)
+Queue:     ADDI R4, R0, #30
+CDB:       empty
+  * Started ADDI R2, R0, #10 in I1 (1 cycles)
+  * Finished ADDI R2, R0, #10 in I1 = 10.0
+  * Issued ADDI R3, R0, #20 into I2
+  instruction            iter  issue   execute  write
+  LW R1, 0(R0)              1      1      2-14     15
+  BNE R1, R1, TARGET        1      2     16-16      -
+  ADDI R4, R0, #30          1      3         -      -  FLUSHED
+  ADDI R2, R0, #10          1     17     18-18      -
+  ADDI R3, R0, #20          1     18         -      -
+
+===== Cycle 19 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 free | I2 ADDI Vj=0 Vk=0 done=20
+Buffers:   L1 free | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: R2=10 | R3=I2
+Cache:     block 0  (hits 0, misses 1)
+Queue:     ADDI R4, R0, #30
+CDB:       I1 = 10
+  * I1 wrote 10.0 on the CDB (ADDI R2, R0, #10)
+  * Started ADDI R3, R0, #20 in I2 (1 cycles)
+  * Finished ADDI R3, R0, #20 in I2 = 20.0
+  * Stall: no free INT station for ADDI R4, R0, #30
+  instruction            iter  issue   execute  write
+  LW R1, 0(R0)              1      1      2-14     15
+  BNE R1, R1, TARGET        1      2     16-16      -
+  ADDI R4, R0, #30          1      3         -      -  FLUSHED
+  ADDI R2, R0, #10          1     17     18-18     19
+  ADDI R3, R0, #20          1     18     19-19      -
+
+===== Cycle 20 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 ADDI Vj=0 Vk=0 | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: R2=10 | R3=20 | R4=I1
+Cache:     block 0  (hits 0, misses 1)
+Queue:     empty
+CDB:       I2 = 20
+  * I2 wrote 20.0 on the CDB (ADDI R3, R0, #20)
+  * Issued ADDI R4, R0, #30 into I1
+  instruction            iter  issue   execute  write
+  LW R1, 0(R0)              1      1      2-14     15
+  BNE R1, R1, TARGET        1      2     16-16      -
+  ADDI R4, R0, #30          1      3         -      -  FLUSHED
+  ADDI R2, R0, #10          1     17     18-18     19
+  ADDI R3, R0, #20          1     18     19-19     20
+  ADDI R4, R0, #30          2     20         -      -
+
+===== Cycle 21 =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 ADDI Vj=0 Vk=0 done=30 | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: R2=10 | R3=20 | R4=I1
+Cache:     block 0  (hits 0, misses 1)
+Queue:     empty
+CDB:       empty
+  * Started ADDI R4, R0, #30 in I1 (1 cycles)
+  * Finished ADDI R4, R0, #30 in I1 = 30.0
+  instruction            iter  issue   execute  write
+  LW R1, 0(R0)              1      1      2-14     15
+  BNE R1, R1, TARGET        1      2     16-16      -
+  ADDI R4, R0, #30          1      3         -      -  FLUSHED
+  ADDI R2, R0, #10          1     17     18-18     19
+  ADDI R3, R0, #20          1     18     19-19     20
+  ADDI R4, R0, #30          2     20     21-21      -
+
+===== Cycle 22 (finished) =====
+Stations:  A1 free | A2 free | A3 free | M1 free | M2 free | I1 free | I2 free
+Buffers:   L1 free | L2 free | L3 free | S1 free | S2 free | S3 free
+Registers: R2=10 | R3=20 | R4=30
+Cache:     block 0  (hits 0, misses 1)
+Queue:     empty
+CDB:       I1 = 30
+  * I1 wrote 30.0 on the CDB (ADDI R4, R0, #30)
+  instruction            iter  issue   execute  write
+  LW R1, 0(R0)              1      1      2-14     15
+  BNE R1, R1, TARGET        1      2     16-16      -
+  ADDI R4, R0, #30          1      3         -      -  FLUSHED
+  ADDI R2, R0, #10          1     17     18-18     19
+  ADDI R3, R0, #20          1     18     19-19     20
+  ADDI R4, R0, #30          2     20     21-21     22
+

@@ -1,16 +1,16 @@
-;Test 14: checks that recovering from misprediction preserves ealiier instruction's result
-; cahce miss = 11 cycles
+;Test 14: checks that recovering from misprediction preserves earlier instruction's result
+; cache miss = 13 cycles (load latency 2 + hit 1 + penalty 10)
 
 MUL.D F2, F4, F6
 ;mul takes 10 cycles 
 ;F2 waits so f2.qi=m1 in reg file
 LW R1, 0(R0)
 ; load address 0 data into r1
-; cache miss 11 cyckes in this test 
+; cache miss 13 cycles in this test 
 BNE R1, R0, SKIP
 ;r1 still waiting for load
 ; predictor guess taken , incorrect
-; since its counter is initilized to 10 which means weakly taken 
+; since its counter is initialized to 11 which means strongly taken 
 ADD.D F10, F2, F8 
 ;correct  path still needs f2
 
