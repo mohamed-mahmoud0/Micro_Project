@@ -445,6 +445,7 @@ public class Simulator {
         s.cache = cache.copyLines();
         s.hits = cache.hits();
         s.misses = cache.misses();
+        s.memory = memory.readBytes(0, memory.size());   // the raw bytes, for the Memory panel
 
         int end = Math.min(pc + QUEUE_LENGTH, program.size());
         for (int i = pc; i < end; i++) s.queue.add(program.get(i));

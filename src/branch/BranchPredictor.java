@@ -4,7 +4,7 @@ package branch;
 public class BranchPredictor {
 
     private static final int tableSize = 8;
-    private static final int initialState = 2;
+    private static final int initialState = 3;   // 11 = strongly taken (project clarification 3.3)
 
     private final int[] counters = new int[tableSize];
 

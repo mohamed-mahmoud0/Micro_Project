@@ -77,7 +77,7 @@ public class BranchUnitTest {
         boolean initialized = true;
 
         for (int i = 0; i < unit.table().length; i++) {
-            if (unit.table()[i] != 2) {
+            if (unit.table()[i] != 3) {   // 11, per the project clarification
                 initialized = false;
             }
         }
@@ -204,14 +204,18 @@ public class BranchUnitTest {
         check("Original value restored",
                 registers.integer[5].value == 20);
 
-        check("Predictor decreased to 1",
-                unit.table()[7] == 1);
+        check("Predictor decreased to 2",
+                unit.table()[7] == 2);
 
 
         // Test 7: Wrong not-taken prediction
         System.out.println("\nTest 7: Wrong not-taken prediction");
 
-        // Previous test trained entry 7 to state 1.
+        // Train entry 7 down to state 1 with one more not-taken outcome (2 -> 1).
+        station = createStation(OpType.BNE, 32, 32);
+        unit.onIssue(branch, station, registers);
+        unit.resolve(station, registers);
+
         station = createStation(OpType.BNE, 8, 32);
 
         nextIndex = unit.onIssue(
@@ -317,7 +321,11 @@ public class BranchUnitTest {
         // Test 11: Correct not-taken prediction
         System.out.println("\nTest 11: Correct not-taken prediction");
 
-        // Previous misprediction left the counter at 1.
+        // Previous misprediction left the counter at 2; one more not-taken brings it to 1.
+        station = createStation(OpType.BNE, 32, 32);
+        unit.onIssue(branch, station, registers);
+        unit.resolve(station, registers);
+
         station = createStation(OpType.BNE, 32, 32);
 
         nextIndex = unit.onIssue(
@@ -396,7 +404,7 @@ check("Instructions remain unblocked",
 boolean unchanged = true;
 
 for (int i = 0; i < unit.table().length; i++) {
-    if (unit.table()[i] != 2) {
+    if (unit.table()[i] != 3) {
         unchanged = false;
     }
 }

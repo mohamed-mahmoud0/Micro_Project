@@ -328,7 +328,7 @@ If the core slips past Dec 6, Person 1 (lightest load after Dec 4) helps Person 
 
 **Owns:** the `branch` package and the flush logic together with Person 2.
 
-- [ ] Predictor: a table of 8 two-bit counters, all starting at `10` (weakly taken). Entry = (address ÷ 4) mod 8. Predict taken when the counter is `10` or `11`. Taken moves it up (max `11`), not taken moves it down (min `00`).
+- [ ] Predictor: a table of 8 two-bit counters, all starting at `11` (strongly taken, project clarification 3.3; changed from `10` on Dec 11). Entry = (address ÷ 4) mod 8. Predict taken when the counter is `10` or `11`. Taken moves it up (max `11`), not taken moves it down (min `00`).
 - [ ] On branch issue: predict, **save a copy of every register's Qi tag and value**, mark the branch unresolved, return where to fetch next (the target if predicted taken, the next line if not).
 - [ ] While unresolved: every newly issued instruction is marked blocked; a second branch stalls issue.
 - [ ] When something broadcasts on the CDB while the branch waits: for every register whose saved `Qi` matches, **clear the saved tag and store the broadcast value** in the saved copy.
