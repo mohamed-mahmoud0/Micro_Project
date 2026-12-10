@@ -24,4 +24,6 @@ public class CycleSnapshot {
                                                                // Memory panel (null = not sent).
                                                                // Added by Person 5, Dec 7: TA notes say
                                                                // the output must show memory.
+    public java.util.Map<Integer, OpType> memoryValues;        // where values are: start address -> store
+                                                               // type (S.D, SD, SW, S.S); null = not sent
 }

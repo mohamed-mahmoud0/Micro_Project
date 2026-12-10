@@ -55,30 +55,41 @@ final class Fmt {
         };
     }
 
-    /** Reads the 8-byte double at offset i of a byte array, in the memory's byte order. */
-    static double doubleAt(byte[] bytes, int i) {
-        return ByteBuffer.wrap(bytes, i, 8).order(ByteMemory.BYTE_ORDER).getDouble();
-    }
-
-    /** Shows a cache block as the doubles it holds: [1.0, 2.0]. */
-    static String blockAsDoubles(byte[] data) {
-        if (data == null || data.length == 0) {
+    /** Bytes [start, start+length) as hex, lowest address first: "00 00 00 00 00 00 10 40". */
+    static String hex(byte[] bytes, int start, int length) {
+        if (bytes == null) {
             return "";
         }
-        if (data.length % 8 != 0) {
-            StringBuilder hex = new StringBuilder();
-            for (byte b : data) {
-                hex.append(String.format("%02X ", b));
+        StringBuilder sb = new StringBuilder();
+        for (int i = start; i < start + length && i < bytes.length; i++) {
+            if (sb.length() > 0) {
+                sb.append(' ');
             }
-            return hex.toString().trim();
+            sb.append(String.format("%02X", bytes[i]));
         }
-        StringBuilder sb = new StringBuilder("[");
-        for (int i = 0; i < data.length; i += 8) {
-            if (i > 0) {
-                sb.append(", ");
-            }
-            sb.append(num(doubleAt(data, i), true));
-        }
-        return sb.append(']').toString();
+        return sb.toString();
+    }
+
+    /** What kind of value a store leaves in memory. */
+    static String valueType(OpType store) {
+        return switch (store) {
+            case S_D -> "double";
+            case SD -> "long";
+            case SW -> "int";
+            case S_S -> "float";
+            default -> op(store);
+        };
+    }
+
+    /** The value at an address, read the way the store that wrote it stored it. */
+    static String valueAt(byte[] bytes, int address, OpType store) {
+        ByteBuffer b = ByteBuffer.wrap(bytes).order(ByteMemory.BYTE_ORDER);
+        return switch (store) {
+            case S_D -> num(b.getDouble(address), true);
+            case SD -> String.valueOf(b.getLong(address));
+            case SW -> String.valueOf(b.getInt(address));
+            case S_S -> num(b.getFloat(address), true);
+            default -> "";
+        };
     }
 }

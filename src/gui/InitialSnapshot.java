@@ -50,6 +50,7 @@ final class InitialSnapshot {
         ByteMemory memory = new ByteMemory(config.memorySize);
         memory.loadStartValues(config.startMemory);
         s.memory = memory.readBytes(0, config.memorySize);
+        s.memoryValues = memory.valueLocations();
 
         s.queue.addAll(program.subList(0, Math.min(QUEUE_SHOWN, program.size())));
         s.predictor = config.inOrder ? null      // the regular pipeline does not predict

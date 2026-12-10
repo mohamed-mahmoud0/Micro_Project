@@ -143,13 +143,13 @@ public class PipelineSimulator {
                         + (s.exEnd > s.exStart ? " (" + (s.exEnd - s.exStart + 1) + " stages, until cycle " + s.exEnd + ")" : ""));
             }
             if (isMemoryOp(s) && s.memStart == cycle) {
-                boolean hit = cache.access(s.address, cycle);
+                boolean hit = cache.access(s.address, s.ins.op.accessBytes(), cycle);
                 events.add("MEM: " + s.ins.text + " cache " + (hit ? "hit" : "miss") + " on block "
                         + cache.blockNumber(s.address) + " (address " + s.address + "), MEM until cycle " + s.memEnd);
             }
             if (s.ins.op.isStore() && s.memEnd == cycle) {
                 memory.write(s.address, s.ins.op, s.storeValue);
-                cache.refresh(s.address);
+                cache.refresh(s.address, s.ins.op.accessBytes());
                 events.add("MEM: " + s.ins.text + " wrote " + s.storeValue + " to M[" + s.address + "]");
             }
             if (s.writesRegister && s.wb == cycle) {
@@ -275,10 +275,10 @@ public class PipelineSimulator {
 
         // The cache and memory change in program order, exactly as the playback will do it
         if (isMemoryOp(s)) {
-            planCache.access(s.address, s.memStart);
+            planCache.access(s.address, ins.op.accessBytes(), s.memStart);
             if (ins.op.isStore()) {
                 planMemory.write(s.address, ins.op, s.storeValue);
-                planCache.refresh(s.address);
+                planCache.refresh(s.address, ins.op.accessBytes());
             }
         }
 
@@ -410,6 +410,7 @@ public class PipelineSimulator {
         snap.hits = cache.hits();
         snap.misses = cache.misses();
         snap.memory = memory.readBytes(0, config.memorySize);
+        snap.memoryValues = memory.valueLocations();
 
         // The queue: what will be fetched next. Unknown while a fetched branch is not decided yet.
         boolean branchPending = last != null && last.ins.op.isBranch() && last.decode >= cycle;

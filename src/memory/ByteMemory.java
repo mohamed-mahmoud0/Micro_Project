@@ -4,28 +4,19 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Arrays;
 import java.util.Map;
+import java.util.TreeMap;
 
 import model.OpType;
 
-/**
- * Byte-addressed memory. Owner: Person 3.
- *
- * Every address names one byte. A word (LW, SW, L.S, S.S) uses 4 bytes and a double
- * (LD, SD, L.D, S.D) uses 8. A value may start at any address (no alignment needed), so
- * one access can cross into the next cache block; the cache handles that.
- */
+
 public class ByteMemory {
 
-    /**
-     * Byte order: which piece of a multi-byte number goes into the lowest address.
-     * Little-endian = the lowest (least significant) byte first, e.g. SW of 258 at 100
-     * gives bytes 100..103 = 02 01 00 00. It does not change any timing or any value read
-     * back with the same size it was written. Agreed choice; flip here if the team changes it.
-     */
     public static final ByteOrder BYTE_ORDER = ByteOrder.LITTLE_ENDIAN;
 
     private final byte[] bytes;
     private final ByteBuffer view;
+    /** Where values were put (start address -> the store that wrote it), for the Memory panel. */
+    private final TreeMap<Integer, OpType> values = new TreeMap<>();
 
     public ByteMemory(int size) {
         if (size <= 0) throw new IllegalArgumentException("Memory size must be positive");
@@ -38,7 +29,7 @@ public class ByteMemory {
     /** Writes each starting value as an 8-byte double (plan: "M[0]=1.5"). */
     public void loadStartValues(Map<Integer, Double> values) {
         for (Map.Entry<Integer, Double> e : values.entrySet()) {
-            writeDouble(e.getKey(), e.getValue());
+            write(e.getKey(), OpType.S_D, e.getValue());
         }
     }
 
@@ -85,6 +76,19 @@ public class ByteMemory {
             case S_D: writeDouble(address, value); break;
             default: throw new IllegalArgumentException(op + " is not a store");
         }
+        remember(address, op);
+    }
+
+    /** Records a value at [address, address+size); values it overwrites, even partly, are dropped. */
+    private void remember(int address, OpType op) {
+        int end = address + op.accessBytes();
+        values.entrySet().removeIf(e -> e.getKey() < end && address < e.getKey() + e.getValue().accessBytes());
+        values.put(address, op);
+    }
+
+    /** Copy of where values are: start address -> the store type that wrote it, lowest address first. */
+    public Map<Integer, OpType> valueLocations() {
+        return new TreeMap<>(values);
     }
 
     /** Copy of `length` raw bytes starting at `start` (used to fill a cache line). */

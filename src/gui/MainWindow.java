@@ -81,8 +81,8 @@ public class MainWindow extends JFrame {
             "Tag", "Busy", "Op", "Address", "V", "Q", "Phase", "Cache", "Time left", "Note");
     private final GridTable fpRegs = new GridTable("Reg", "Value", "Qi");
     private final GridTable intRegs = new GridTable("Reg", "Value", "Qi");
-    private final GridTable cache = new GridTable("Line", "Valid", "Block", "Bytes", "Last used", "Data (doubles)");
-    private final GridTable memory = new GridTable("Address", "Value (double)");
+    private final GridTable cache = new GridTable("Line", "Valid", "Block", "Bytes", "Last used", "Data (hex)");
+    private final GridTable memory = new GridTable("Bytes", "Type", "Value", "Stored bytes (hex)");
     private final GridTable predictor = new GridTable("Entry", "Bits", "State", "Predicts");
 
     // ---- regular pipeline (step 8): its own timing table and a "pipeline this cycle" panel ----
@@ -675,7 +675,7 @@ public class MainWindow extends JFrame {
                     i++, "yes", line.blockNumber,
                     start + "-" + (start + size - 1),
                     line.lastUsed >= 0 ? String.valueOf(line.lastUsed) : "",
-                    Fmt.blockAsDoubles(line.data)});
+                    Fmt.hex(line.data, 0, line.data.length)});
         }
         return rows;
     }
@@ -688,17 +688,25 @@ public class MainWindow extends JFrame {
             memory.setRows(List.<Object[]>of(new Object[]{"", "not sent by the engine yet"}), null, null);
             return;
         }
-        memoryBorder.setTitle("Memory (" + s.memory.length + " bytes)");
+        memoryBorder.setTitle("Memory (" + s.memory.length + " bytes; only the values stored in it)");
         show(memory, memoryRows(s), before == null ? null : memoryRows(before), null);
     }
 
     private static List<Object[]> memoryRows(CycleSnapshot s) {
         List<Object[]> rows = new ArrayList<>();
-        if (s.memory == null) {
+        if (s.memory == null || s.memoryValues == null) {
             return rows;
         }
-        for (int address = 0; address + 8 <= s.memory.length; address += 8) {
-            rows.add(new Object[]{address, Fmt.num(Fmt.doubleAt(s.memory, address), true)});
+        // Only the values that were put in memory (starting values and stores), lowest address first
+        for (java.util.Map.Entry<Integer, OpType> e : s.memoryValues.entrySet()) {
+            int address = e.getKey();
+            OpType store = e.getValue();
+            int size = store.accessBytes();
+            rows.add(new Object[]{
+                    address + "-" + (address + size - 1),
+                    Fmt.valueType(store),
+                    Fmt.valueAt(s.memory, address, store),
+                    Fmt.hex(s.memory, address, size)});
         }
         return rows;
     }

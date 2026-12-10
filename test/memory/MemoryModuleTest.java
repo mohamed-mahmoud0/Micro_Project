@@ -44,6 +44,7 @@ public class MemoryModuleTest {
         run("overlap: byte ranges", MemoryModuleTest::overlapRanges);
         run("memory: default start values (bytes 0..79)", MemoryModuleTest::defaultMemory);
         run("memory: store 6.00 over 3.00 at 16..23 changes the bytes", MemoryModuleTest::storeChangesBytes);
+        run("memory: list of stored values and where they are", MemoryModuleTest::valueLocations);
         run("timing: lecture L.D pair (latency 0, hit 2, penalty 0)", MemoryModuleTest::lectureLoads);
         run("timing: latency + hit (+ penalty) with default settings", MemoryModuleTest::latencyPlusCache);
         run("timing: miss, then same block while it is fetched", MemoryModuleTest::missThenHit);
@@ -127,6 +128,24 @@ public class MemoryModuleTest {
         d.run(40);
         check("6.00 after", true, sameBytes(d.memory.readBytes(16, 8), 6.0));
         check("reads back", 6.0, d.memory.readDouble(16));
+    }
+
+    /** The Memory panel lists only stored values; a store over parts of two values replaces both. */
+    static void valueLocations() {
+        ByteMemory m = new ByteMemory(1024);
+        Config cfg = Config.defaults();
+        m.loadStartValues(cfg.startMemory);
+        check("10 starting values", 10, m.valueLocations().size());
+        check("at 16 a double", OpType.S_D, m.valueLocations().get(16));
+        m.write(12, OpType.S_D, 1.5);                 // bytes 12..19 cut into 8..15 and 16..23
+        java.util.Map<Integer, OpType> v = m.valueLocations();
+        check("8 dropped", false, v.containsKey(8));
+        check("16 dropped", false, v.containsKey(16));
+        check("12 added", OpType.S_D, v.get(12));
+        check("9 values now", 9, v.size());
+        m.write(40, OpType.SW, 7);                    // int over the first half of 40..47
+        check("40 is now an int", OpType.SW, m.valueLocations().get(40));
+        check("1.5 reads back at 12", 1.5, m.readDouble(12));
     }
 
     // ==== Cache ========================================================================
