@@ -1,6 +1,7 @@
 package gui;
 
 import java.awt.BorderLayout;
+import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -84,6 +85,16 @@ public class MainWindow extends JFrame {
     private final GridTable memory = new GridTable("Address", "Value (double)");
     private final GridTable predictor = new GridTable("Entry", "Bits", "State", "Predicts");
 
+    // ---- regular pipeline (step 8): its own timing table and a "pipeline this cycle" panel ----
+    private final GridTable pipeTiming = new GridTable(
+            "#", "Instruction", "Iter", "IF", "ID", "Execute", "MEM", "WB", "Now");
+    private final GridTable pipeStages = new GridTable("Stage", "Instruction");
+    private final CardLayout timingCards = new CardLayout();
+    private final JPanel timingPanel = new JPanel(timingCards);
+    private final CardLayout rightCards = new CardLayout();
+    private final JPanel rightPanel = new JPanel(rightCards);
+    private JTabbedPane timingTabs;
+
     // ---- labels and buttons ----
     private final JLabel cycleLabel = new JLabel();
     private final JLabel statusLabel = new JLabel();
@@ -138,7 +149,17 @@ public class MainWindow extends JFrame {
         history.add(InitialSnapshot.build(program, config));
         current = 0;
         fitStationTables();
+        // Regular pipeline: the Tutorial 2 chart is the main view, and there are no stations to show
+        String card = pipelineMode() ? "pipeline" : "tomasulo";
+        timingCards.show(timingPanel, card);
+        rightCards.show(rightPanel, card);
+        timingTabs.setSelectedIndex(pipelineMode() ? 1 : 0);
         showCurrent();
+    }
+
+    /** True when the classic 5-stage pipeline runs (not Tomasulo, not the demo data). */
+    private boolean pipelineMode() {
+        return config.inOrder && !demo;
     }
 
     /** Makes each station/buffer table tall enough for the configured number of stations. */
@@ -262,9 +283,14 @@ public class MainWindow extends JFrame {
                 + (demo ? " - DEMO DATA (engine not connected)" : ""));
         cycleLabel.setText("Cycle " + s.cycle);
         statusLabel.setText(status(s));
-        cdbLabel.setText(s.cdbTag == null ? "CDB: free"
+        cdbLabel.setText(pipelineMode() ? "No CDB in the regular pipeline"
+                : s.cdbTag == null ? "CDB: free"
                 : "CDB: " + s.cdbTag + " = " + Fmt.num(s.cdbValue, !s.cdbTag.startsWith("I")));
 
+        if (pipelineMode()) {
+            showPipelineTiming(s, before);
+            showPipelineStages(s);
+        }
         showTiming(s, before);
         chart.show(s.timing, s.cycle);
         showQueue(s);
@@ -545,6 +571,73 @@ public class MainWindow extends JFrame {
         };
     }
 
+    // ---- regular pipeline ----
+
+    /** IF, ID, execute, MEM and WB cycles of every instruction, read from its stage labels. */
+    private void showPipelineTiming(CycleSnapshot s, CycleSnapshot before) {
+        show(pipeTiming, pipelineRows(s), before == null ? null : pipelineRows(before), null);
+    }
+
+    private static List<Object[]> pipelineRows(CycleSnapshot s) {
+        List<Object[]> rows = new ArrayList<>();
+        int n = 1;
+        for (TimingRow r : nz(s.timing)) {
+            rows.add(new Object[]{
+                    n++, r.instruction == null ? "?" : r.instruction.text, r.iteration,
+                    span(r, "IF"), span(r, "ID"), span(r, "EXEC"), span(r, "MEM"), span(r, "WB"),
+                    where(r, s.cycle)});
+        }
+        return rows;
+    }
+
+    /** The cycles an instruction spent in one stage, like "6" or "6-18" (EXEC = any execution stage). */
+    private static String span(TimingRow r, String stage) {
+        int first = 0;
+        int last = 0;
+        for (java.util.Map.Entry<Integer, String> e : r.stages.entrySet()) {
+            String label = e.getValue();
+            boolean match = stage.equals("EXEC")
+                    ? !label.equals("s") && !label.equals("IF") && !label.equals("ID")
+                        && !label.equals("MEM") && !label.equals("WB")
+                    : label.equals(stage);
+            if (match) {
+                if (first == 0) first = e.getKey();
+                last = e.getKey();
+            }
+        }
+        if (first == 0) return "";
+        return first == last ? String.valueOf(first) : first + "-" + last;
+    }
+
+    /** Where an instruction is in this cycle, in words. */
+    private static String where(TimingRow r, int cycle) {
+        String label = r.stages.get(cycle);
+        if (label == null) {
+            return !r.stages.isEmpty() && cycle > r.stages.lastKey() ? "done" : "";
+        }
+        if (!label.equals("s")) return label;
+        String before = "";
+        for (String l : r.stages.headMap(cycle).values()) {
+            if (!l.equals("s")) before = l;
+        }
+        if (before.equals("IF")) {
+            return r.instruction != null && r.instruction.op.isBranch() ? "stall (before ID)" : "stall (in IF)";
+        }
+        return before.equals("ID") ? "stall (in ID)" : "stall (waits for MEM)";
+    }
+
+    /** Which instruction is in which stage right now. */
+    private void showPipelineStages(CycleSnapshot s) {
+        List<Object[]> rows = new ArrayList<>();
+        for (TimingRow r : nz(s.timing)) {
+            String w = where(r, s.cycle);
+            if (!w.isEmpty() && !w.equals("done")) {
+                rows.add(new Object[]{w, r.instruction.text + "   (iteration " + r.iteration + ")"});
+            }
+        }
+        pipeStages.setRows(rows, null, null);
+    }
+
     // ---- registers ----
 
     private static List<Object[]> registerRows(CycleSnapshot s, boolean fp) {
@@ -613,8 +706,8 @@ public class MainWindow extends JFrame {
     // ---- branch predictor ----
 
     private void showPredictor(CycleSnapshot s, CycleSnapshot before) {
-        predictorBorder.setTitle(s.predictor != null && s.predictor.length == 1
-                ? "Branch predictor (one 2-bit counter)" : "Branch predictor (2-bit counters)");
+        predictorBorder.setTitle(s.predictor == null ? "Branch predictor (not used: the pipeline waits for each branch)"
+                : s.predictor.length == 1 ? "Branch predictor (one 2-bit counter)" : "Branch predictor (2-bit counters)");
         show(predictor, predictorRows(s), before == null ? null : predictorRows(before), null);
     }
 
@@ -649,10 +742,13 @@ public class MainWindow extends JFrame {
         add(buildToolbar(), BorderLayout.NORTH);
 
         // left: timing table / cycle chart on top, queue and events below
-        JTabbedPane timingTabs = new JTabbedPane();
+        timingTabs = new JTabbedPane();
         timing.setColumnWidths(30, 170, 35, 45, 70, 65, 45, 190);
-        timingTabs.addTab("Timing table", new JScrollPane(timing));
-        timingTabs.addTab("Cycle chart (Tutorial 2 style)", new JScrollPane(chart));
+        pipeTiming.setColumnWidths(30, 170, 35, 40, 40, 70, 60, 40, 150);
+        timingPanel.add(new JScrollPane(timing), "tomasulo");
+        timingPanel.add(new JScrollPane(pipeTiming), "pipeline");
+        timingTabs.addTab("Timing table", timingPanel);
+        timingTabs.addTab("Cycle chart (Tutorial 2 style)", chart.scrollPane());
 
         queue.setColumnWidths(30, 200);
         queue.setPreferredScrollableViewportSize(new Dimension(240, 100));
@@ -677,7 +773,10 @@ public class MainWindow extends JFrame {
         JScrollPane stationsScroll = new JScrollPane(buildStationsPanel());
         stationsScroll.setBorder(BorderFactory.createEmptyBorder());
         stationsScroll.getVerticalScrollBar().setUnitIncrement(16);
-        JSplitPane upper = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, stationsScroll);
+        pipeStages.setColumnWidths(120, 300);
+        rightPanel.add(stationsScroll, "tomasulo");
+        rightPanel.add(titled(pipeStages, "Pipeline this cycle (regular pipeline: no stations, buffers or CDB)"), "pipeline");
+        JSplitPane upper = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, rightPanel);
         upper.setResizeWeight(0.5);
 
         // bottom: registers, cache, memory, predictor
@@ -784,6 +883,7 @@ public class MainWindow extends JFrame {
         legend.add(chip("Wrote on the CDB this cycle", GridTable.CDB_BG, Color.BLACK));
         legend.add(chip("Changed this cycle", GridTable.CHANGED_BG, Color.BLACK));
         legend.add(chip("Next to issue", GridTable.HEAD_BG, Color.BLACK));
+        legend.add(chip("s = stall (regular pipeline)", CycleChart.STALL_BG, Color.BLACK));
 
         JPanel toolbar = new JPanel(new GridLayout(2, 1));
         toolbar.add(buttons);

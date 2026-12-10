@@ -16,19 +16,13 @@ import model.RegisterFile;
 import model.ReservationStation;
 import model.StationType;
 import model.TimingRow;
+import pipeline.PipelineSimulator;
 
 /** The Tomasulo engine. It never touches the GUI. Owner: Person 2.
  *
- *  TODO
- *  - config.inOrder (regular pipeline): an instruction may not start until every earlier one has
- *    started, and issue stops at a branch until it resolves (no prediction, no flush)
- *
- *  DISCUSS (in-order mode, see Open questions in docs/PROJECT_PLAN.md)
- *  - Persons 2, 3, 6: can two instructions start in the same cycle? In the lecture example MUL.D and
- *    SUB.D both get their operand at 5: SUB.D starts at 6 if yes, at 7 if no.
- *  - Persons 2, 3: how do load/store buffers follow the in-order start rule? (Decided by
- *    Person 3: a load/store counts as started when its execution, i.e. its latency, starts.)
- *  - Persons 2, 4: how does a branch resolve with no prediction?
+ *  Regular pipeline (config.inOrder): the TA confirmed it is the classic 5-stage pipeline
+ *  IF ID EX MEM WB with forwarding, so it is its own class, pipeline.PipelineSimulator (Person 5).
+ *  This class only hands every step() to it, so the GUI, CoreDemo and the tests keep one entry point.
  */
 public class Simulator {
     /** How many upcoming instructions the queue shows. */
@@ -36,6 +30,9 @@ public class Simulator {
 
     private final List<Instruction> program;
     private final Config config;
+
+    // Step 8: the regular pipeline (config.inOrder). When it is on, every cycle is handed to it.
+    private final PipelineSimulator pipeline;
 
     // ---- the hardware ----
     private final List<ReservationStation> stations = new ArrayList<>();   // A1.., M1.., I1..
@@ -58,6 +55,7 @@ public class Simulator {
     public Simulator(List<Instruction> program, Config config) {
         this.program = program;
         this.config = config;
+        this.pipeline = config.inOrder ? new PipelineSimulator(program, config) : null;
 
         // 1. Reservation stations, in the sizes the user chose
         addStations(StationType.FP_ADD, "A");
@@ -94,6 +92,7 @@ public class Simulator {
 
     /** Advances exactly one cycle: write result, execute, issue. Returns a full copy of every table. */
     public CycleSnapshot step() {
+        if (pipeline != null) return pipeline.step();       // regular pipeline (step 8)
         cycle++;
         events.clear();
         cdbTag = null;
@@ -424,6 +423,7 @@ public class Simulator {
 
     /** True when every instruction has issued and nothing is still in a station or buffer. */
     public boolean isFinished() {
+        if (pipeline != null) return pipeline.isFinished();
         if (pc < program.size()) return false;
         for (ReservationStation station : stations) {
             if (station.busy) return false;
@@ -459,6 +459,7 @@ public class Simulator {
         s.events.addAll(loadStoreUnit.drainEvents());
         s.cdbTag = cdbTag;
         s.cdbValue = cdbValue;
+        s.memory = memory.readBytes(0, config.memorySize);   // for the GUI's Memory panel (TA notes)
         return s;
     }
 }

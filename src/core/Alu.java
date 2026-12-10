@@ -3,14 +3,14 @@ package core;
 import model.OpType;
 
 /** The arithmetic for FP, integer and branch instructions. Loads and stores are Person 3's. Owner: Person 2. */
-final class Alu {
+public final class Alu {
     private Alu() { }
 
     /**
      * The result of op on vj and vk (or vj and the immediate a).
      * Branches give 1 (taken) or 0 (not taken). Division by zero follows IEEE (Infinity or NaN).
      */
-    static double compute(OpType op, double vj, double vk, int a) {
+    public static double compute(OpType op, double vj, double vk, int a) {
         return switch (op) {
             case ADD_D -> vj + vk;
             case SUB_D -> vj - vk;

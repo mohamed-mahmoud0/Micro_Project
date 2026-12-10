@@ -60,7 +60,7 @@ public class SettingsWindow extends JFrame {
     private final JTextField codeFile = new JTextField(32);
     private final JTextArea codePreview = new JTextArea(9, 32);
     private final JRadioButton tomasulo = new JRadioButton("Tomasulo (out of order)", true);
-    private final JRadioButton regular = new JRadioButton("Regular pipeline (no out-of-order execution)");
+    private final JRadioButton regular = new JRadioButton("Regular pipeline (IF ID EX MEM WB, with forwarding)");
 
     private final Map<OpType, JSpinner> latency = new EnumMap<>(OpType.class);
     private final Map<StationType, JSpinner> sizes = new EnumMap<>(StationType.class);

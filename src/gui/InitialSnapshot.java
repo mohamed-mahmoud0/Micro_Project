@@ -28,11 +28,13 @@ final class InitialSnapshot {
         CycleSnapshot s = new CycleSnapshot();
         s.cycle = 0;
 
-        addStations(s, StationType.FP_ADD, "A", config);
-        addStations(s, StationType.FP_MUL, "M", config);
-        addStations(s, StationType.INT, "I", config);
-        addBuffers(s, StationType.LOAD, "L", config);
-        addBuffers(s, StationType.STORE, "S", config);
+        if (!config.inOrder) {                  // the regular pipeline has no stations or buffers
+            addStations(s, StationType.FP_ADD, "A", config);
+            addStations(s, StationType.FP_MUL, "M", config);
+            addStations(s, StationType.INT, "I", config);
+            addBuffers(s, StationType.LOAD, "L", config);
+            addBuffers(s, StationType.STORE, "S", config);
+        }
 
         s.registers = new RegisterFile();
         for (Map.Entry<String, Double> e : config.startRegisters.entrySet()) {
@@ -50,9 +52,10 @@ final class InitialSnapshot {
         s.memory = memory.readBytes(0, config.memorySize);
 
         s.queue.addAll(program.subList(0, Math.min(QUEUE_SHOWN, program.size())));
-        s.predictor = new int[]{3};          // TA notes (Dec 6): one counter, starting at 11
+        s.predictor = config.inOrder ? null      // the regular pipeline does not predict
+                : new int[]{3};                  // TA notes (Dec 6): one counter, starting at 11
         s.events.add(program.size() + " instructions loaded, "
-                + (config.inOrder ? "regular pipeline (in order)" : "Tomasulo (out of order)")
+                + (config.inOrder ? "regular pipeline (IF ID EX MEM WB, forwarding)" : "Tomasulo (out of order)")
                 + ". Press Next to run cycle 1.");
         return s;
     }
