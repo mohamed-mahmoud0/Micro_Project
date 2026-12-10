@@ -28,7 +28,7 @@ TIMING RULES (our agreed rules, they must match the lecture traces)
 - Address clash: a load waits for any earlier unfinished store whose bytes overlap; a store waits for any earlier unfinished load or store whose bytes overlap.
 
 CACHE
-- Byte-addressed memory. Words are 4 bytes, doubles 8 bytes, always aligned. Fully associative data cache that starts empty; number of lines = cache size / block size; block number = address / block size; LRU replacement; write-through and write-allocate.
+- Byte-addressed memory. Words are 4 bytes, doubles 8 bytes, and a value may start at any address (an access across two blocks is a hit only if both are present, otherwise one miss with one penalty). Fully associative data cache that starts empty; number of lines = cache size / block size; block number = address / block size; LRU replacement; write-through and write-allocate.
 
 BRANCHES (no speculation)
 - 2-bit predictor with 8 entries chosen by the branch address (address = instruction index × 4), all starting at "weakly taken".
@@ -100,7 +100,7 @@ Help me:
 MY MODULE: memory (byte memory, cache, load and store buffers).
 
 What it must do:
-- A byte-addressed memory that can read and write 4-byte ints, 4-byte floats, 8-byte longs and 8-byte doubles, with an error on unaligned addresses.
+- A byte-addressed memory that can read and write 4-byte ints, 4-byte floats, 8-byte longs and 8-byte doubles, at any address, with an error only outside memory.
 - A fully associative cache: decide hit or miss, bring blocks in, evict the least recently used block, count hits and misses, write-through and write-allocate.
 - Load and store buffers: a load/store issues only when a buffer is free, its base register is ready and no earlier unfinished load/store overlaps its bytes (otherwise issue stalls); compute the address at issue; executing takes load/store latency + hit latency, plus the miss penalty on a miss; two loads/stores may execute at once (any kind), oldest first; memory starts with 4, 2, 3, 6, 5, 10, 7, 8, 9, 9 as doubles in bytes 0–79.
 - Loads finish by putting their value on the CDB; stores finish by writing memory, with no CDB.

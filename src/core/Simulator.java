@@ -321,7 +321,7 @@ public class Simulator {
     /**
      * Issue: the instruction at pc goes into a free station or buffer, at most one per cycle,
      * in program order. If it cannot, issue stalls and nothing behind it issues (FIFO).
-     * Throws memory.MemoryAccessException for an unaligned or out-of-range load/store address.
+     * Throws memory.MemoryAccessException for an out-of-range load/store address.
      */
     private void issue() {
         if (pc >= program.size()) return;               // nothing left to issue

@@ -51,12 +51,7 @@ import model.TimingRow;
  *   Finish  A load writes on the CDB like any result. A store writes memory in the
  *           write-result step of the next cycle, records that as its write cycle, and frees
  *           its buffer (no CDB).
- *
- *  DISCUSS (in-order mode, see Open questions in docs/PROJECT_PLAN.md)
- *  - Decided (Person 3): a load or store counts as started when its execution (its cache
- *    access) starts.
- *  - Persons 2, 3: how do the buffers follow the in-order start rule? executeCycle has no way
- *    to know whether earlier instructions in the other stations have started.
+
  */
 public class LoadStoreUnit {
 
@@ -115,7 +110,7 @@ public class LoadStoreUnit {
      * Can this load/store issue in this cycle? Returns null if yes, otherwise the reason it
      * must wait (no free buffer, base register not ready, or an address clash). While it
      * returns a reason, the core stalls issue. Throws MemoryAccessException if the address
-     * is unaligned or outside memory.
+     * is outside memory.
      */
     public String canIssue(Instruction instruction, RegisterFile registers, int cycle) {
         OpType op = instruction.op;
@@ -161,8 +156,8 @@ public class LoadStoreUnit {
         }
 
         events.add(b.tag + ": issued " + instruction.text + ", address = " + b.offset + " + "
-                + (int) b.baseValue + " = " + b.address + " (block " + cache.blockNumber(b.address)
-                + ", offset " + cache.offset(b.address) + ")" + (blocked ? ", blocked by branch" : ""));
+                + (int) b.baseValue + " = " + b.address + " (" + blocksText(b) + ", offset "
+                + cache.offset(b.address) + ")" + (blocked ? ", blocked by branch" : ""));
         return b.tag;
     }
 
@@ -250,7 +245,7 @@ public class LoadStoreUnit {
         for (LoadStoreBuffer b : sortedBySeq(storeBuffers)) {
             if (b.busy && b.phase == Phase.DONE && b.row.execEnd < cycle) {
                 memory.write(b.address, b.op, b.storeValue);
-                cache.refresh(b.address);
+                cache.refresh(b.address, b.op.accessBytes());
                 b.row.write = cycle;
                 events.add(b.tag + ": wrote " + b.storeValue + " to M[" + b.address + "]");
                 retiring.add(new Retiring(b, cycle));
@@ -288,11 +283,11 @@ public class LoadStoreUnit {
         }
         b.waitReason = null;
         b.row.execStart = cycle;
-        b.hit = cache.access(b.address, cycle);
+        b.hit = cache.access(b.address, b.op.accessBytes(), cycle);
         int time = executionTime(b.op, b.hit);
         portBusyUntil[freePort(cycle)] = cycle + Math.max(time, 1) - 1;
         events.add(b.tag + ": cache " + (b.hit ? "hit" : "miss") + " on block "
-                + cache.blockNumber(b.address) + " (address " + b.address + "), " + time
+                + blocksText(b).substring("block ".length()) + " (address " + b.address + "), " + time
                 + " cycle(s) = latency " + latencyOf(b.op) + " + hit " + config.hitLatency
                 + (b.hit ? "" : " + penalty " + config.missPenalty));
         if (time == 0) {
@@ -340,6 +335,13 @@ public class LoadStoreUnit {
         return config.latency.getOrDefault(op, 0);
     }
 
+    /** "block 2", or "blocks 0 and 1" when the access crosses into the next block. */
+    private String blocksText(LoadStoreBuffer b) {
+        int first = cache.firstBlock(b.address);
+        int last = cache.lastBlock(b.address, b.op.accessBytes());
+        return first == last ? "block " + first : "blocks " + first + " and " + last;
+    }
+
     /** True if byte ranges [a, a+aSize) and [b, b+bSize) share at least one byte. */
     public static boolean overlaps(int a, int aSize, int b, int bSize) {
         return a < b + bSize && b < a + aSize;
@@ -356,9 +358,8 @@ public class LoadStoreUnit {
     }
 
     // ==== Branch support ===============================================================
-    // OPEN QUESTION (to settle with Person 2): these take no cycle, as in the skeleton, so
-    // they use the cycle of the last executeCycle() call. That is right only if the core
-    // calls them in the execute step AFTER executeCycle(t). Otherwise pass the cycle in.
+    // These take no cycle: they use the cycle of the last executeCycle() call, because the
+    // core calls them in the execute step right after executeCycle(t).
 
     /** Right guess: clears every blocked flag. Those buffers may act from the next cycle. */
     public void unblockAll() {

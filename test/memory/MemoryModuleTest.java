@@ -34,12 +34,13 @@ public class MemoryModuleTest {
     public static void main(String[] args) {
         run("memory: typed read/write round trip", MemoryModuleTest::memoryRoundTrip);
         run("memory: little-endian byte layout", MemoryModuleTest::littleEndian);
-        run("memory: alignment and range errors", MemoryModuleTest::memoryErrors);
+        run("memory: any start address works, outside memory is an error", MemoryModuleTest::memoryErrors);
         run("cache: address split", MemoryModuleTest::addressSplit);
         run("cache: 0, 8, 16, 0 = miss, hit, miss, hit", MemoryModuleTest::cacheHitMiss);
         run("cache: LRU eviction with 2 lines", MemoryModuleTest::lruEviction);
         run("cache: write-through + write-allocate", MemoryModuleTest::writePolicy);
         run("cache: bad sizes rejected", MemoryModuleTest::badCacheSizes);
+        run("cache: access across two blocks = one hit or one miss", MemoryModuleTest::twoBlockAccess);
         run("overlap: byte ranges", MemoryModuleTest::overlapRanges);
         run("memory: default start values (bytes 0..79)", MemoryModuleTest::defaultMemory);
         run("memory: store 6.00 over 3.00 at 16..23 changes the bytes", MemoryModuleTest::storeChangesBytes);
@@ -60,7 +61,8 @@ public class MemoryModuleTest {
         run("structural: buffer reusable the cycle after it frees", MemoryModuleTest::bufferReuse);
         run("branch: blocked buffer waits, unblock acts next cycle", MemoryModuleTest::blockedThenUnblocked);
         run("branch: flush frees blocked buffers", MemoryModuleTest::flush);
-        run("error: unaligned address at issue", MemoryModuleTest::unalignedAtIssue);
+        run("timing: L.D at 12 crosses two blocks, one miss penalty", MemoryModuleTest::crossBlockTiming);
+        run("error: address outside memory at issue", MemoryModuleTest::outsideAtIssue);
         run("snapshot copies are independent", MemoryModuleTest::copiesIndependent);
 
         System.out.println();
@@ -98,9 +100,12 @@ public class MemoryModuleTest {
 
     static void memoryErrors() {
         ByteMemory m = new ByteMemory(1024);
-        expectThrows("unaligned double", () -> m.readDouble(4));
-        expectThrows("unaligned word", () -> m.writeInt(2, 1));
+        m.writeDouble(4, 2.5);          // not a multiple of 8: fine
+        check("double at 4", 2.5, m.readDouble(4));
+        m.writeInt(2, 77);
+        check("word at 2", 77, m.readInt(2));
         expectThrows("past end", () -> m.readDouble(1024));
+        expectThrows("last 8 bytes cross the end", () -> m.readDouble(1020));
         expectThrows("negative", () -> m.readInt(-4));
     }
 
@@ -131,37 +136,40 @@ public class MemoryModuleTest {
         check("block of 100", 6, c.blockNumber(100));
         check("offset of 100", 4, c.offset(100));
         check("lines", 16, c.lineCount());
+        check("offset bits", 4, c.offsetBits());
+        check("tag of 44 = 10|1100", 2, c.blockNumber(44));
+        check("offset of 44", 12, c.offset(44));
     }
 
     static void cacheHitMiss() {
         Cache c = new Cache(256, 16, new ByteMemory(1024));
-        check("0 miss", false, c.access(0, 1));
-        check("8 hit", true, c.access(8, 2));
-        check("16 miss", false, c.access(16, 3));
-        check("0 hit", true, c.access(0, 4));
+        check("0 miss", false, c.access(0, 8, 1));
+        check("8 hit", true, c.access(8, 8, 2));
+        check("16 miss", false, c.access(16, 8, 3));
+        check("0 hit", true, c.access(0, 8, 4));
         check("hits", 2, c.hits());
         check("misses", 2, c.misses());
     }
 
     static void lruEviction() {
         Cache c = new Cache(32, 16, new ByteMemory(1024));   // 2 lines
-        check("0 miss", false, c.access(0, 1));
-        check("16 miss", false, c.access(16, 2));
-        check("0 hit", true, c.access(0, 3));            // block 1 is now LRU
-        check("32 miss, evicts block 1", false, c.access(32, 4));
-        check("16 miss (was evicted)", false, c.access(16, 5)); // evicts block 0 (used at 3)
-        check("32 still there", true, c.access(32, 6));
-        check("0 was evicted", false, c.access(0, 7));
+        check("0 miss", false, c.access(0, 8, 1));
+        check("16 miss", false, c.access(16, 8, 2));
+        check("0 hit", true, c.access(0, 8, 3));            // block 1 is now LRU
+        check("32 miss, evicts block 1", false, c.access(32, 8, 4));
+        check("16 miss (was evicted)", false, c.access(16, 8, 5)); // evicts block 0 (used at 3)
+        check("32 still there", true, c.access(32, 8, 6));
+        check("0 was evicted", false, c.access(0, 8, 7));
     }
 
     static void writePolicy() {
         ByteMemory m = new ByteMemory(1024);
         m.writeDouble(64, 1.0);
         Cache c = new Cache(256, 16, m);
-        check("store miss allocates", false, c.access(64, 1));
+        check("store miss allocates", false, c.access(64, 8, 1));
         check("block now present", true, c.contains(64));
         m.writeDouble(64, 9.0);       // write-through: memory updated
-        c.refresh(64);                // cached copy follows
+        c.refresh(64, 8);              // cached copy follows
         CacheLine line = null;
         for (CacheLine l : c.copyLines()) if (l.valid && l.blockNumber == 4) line = l;
         check("cached bytes updated", true, line != null && sameDouble(line.data, 0, 9.0));
@@ -171,6 +179,30 @@ public class MemoryModuleTest {
         ByteMemory m = new ByteMemory(1024);
         expectThrows("block not power of 2", () -> new Cache(240, 12, m));
         expectThrows("cache not multiple of block", () -> new Cache(40, 16, m));
+    }
+
+    static void twoBlockAccess() {
+        ByteMemory m = new ByteMemory(1024);
+        m.writeDouble(12, 6.5);                       // bytes 12..19 = blocks 0 and 1
+        Cache c = new Cache(256, 16, m);
+        check("first/last block", "0-1", c.firstBlock(12) + "-" + c.lastBlock(12, 8));
+        check("both missing = one miss", false, c.access(12, 8, 1));
+        check("counted once", 1, c.misses());
+        check("block 0 in", true, c.contains(0));
+        check("block 1 in", true, c.contains(16));
+        check("both present = hit", true, c.access(12, 8, 2));
+        check("hits", 1, c.hits());
+        check("only block 2 missing = miss", false, c.access(28, 8, 3));   // blocks 1 and 2
+        check("misses", 2, c.misses());
+        m.writeDouble(12, 1.0);
+        c.refresh(12, 8);                              // write-through updates both lines
+        byte[] want = java.nio.ByteBuffer.allocate(8).order(ByteMemory.BYTE_ORDER).putDouble(1.0).array();
+        byte[] got = new byte[8];
+        for (CacheLine l : c.copyLines()) {
+            if (l.valid && l.blockNumber == 0) System.arraycopy(l.data, 12, got, 0, 4);
+            if (l.valid && l.blockNumber == 1) System.arraycopy(l.data, 0, got, 4, 4);
+        }
+        check("both cached halves updated", true, java.util.Arrays.equals(want, got));
     }
 
     static void overlapRanges() {
@@ -439,10 +471,24 @@ public class MemoryModuleTest {
         check("hit latency 0 rejected", List.of("cache hit latency must be at least 1"), v.check(bad));
     }
 
-    static void unalignedAtIssue() {
+    /** Cache time only (hit 1, penalty 10): L.D at 12 misses on blocks 0 and 1, one penalty. */
+    static void crossBlockTiming() {
+        Config cfg = cacheOnly();
+        cfg.startMemory.put(12, 6.5);
+        Driver d = new Driver(cfg);
+        TimingRow a = d.add(load(OpType.L_D, "F0", 12, "R0"));
+        TimingRow b = d.add(load(OpType.L_D, "F2", 20, "R0"));   // bytes 20..27, block 1: now a hit
+        d.run(40);
+        checkRow("L.D 12 (miss, 2 blocks)", a, 1, 2, 12, 13);
+        checkRow("L.D 20 (hit)", b, 2, 3, 3, 4);
+        check("F0", 6.5, d.regs.get("F0").value);
+        check("one miss", 1, d.cache.misses());
+    }
+
+    static void outsideAtIssue() {
         Driver d = new Driver(cacheOnly());
-        d.add(load(OpType.L_D, "F0", 4, "R0"));
-        expectThrows("L.D at 4", () -> d.run(10));
+        d.add(load(OpType.L_D, "F0", 65530, "R0"));   // bytes 65530..65537, past the end
+        expectThrows("L.D at 65530", () -> d.run(10));
     }
 
     static void copiesIndependent() {

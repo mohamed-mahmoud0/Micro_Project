@@ -8,11 +8,11 @@ import java.util.Map;
 import model.OpType;
 
 /**
- * Byte-addressed memory. Unaligned addresses are an error. Owner: Person 3.
+ * Byte-addressed memory. Owner: Person 3.
  *
  * Every address names one byte. A word (LW, SW, L.S, S.S) uses 4 bytes and a double
- * (LD, SD, L.D, S.D) uses 8. Accesses must be aligned to their size, so an access never
- * crosses a cache block boundary.
+ * (LD, SD, L.D, S.D) uses 8. A value may start at any address (no alignment needed), so
+ * one access can cross into the next cache block; the cache handles that.
  */
 public class ByteMemory {
 
@@ -42,15 +42,11 @@ public class ByteMemory {
         }
     }
 
-    /** Throws if [address, address+size) is unaligned or outside memory. */
+    /** Throws if [address, address+size) is outside memory. Any start address is fine. */
     public void checkAccess(int address, int size) {
         if (address < 0 || address + size > bytes.length) {
             throw new MemoryAccessException("Address " + address + " is outside memory (0.."
                     + (bytes.length - 1) + ")");
-        }
-        if (address % size != 0) {
-            throw new MemoryAccessException("Address " + address + " is not aligned to "
-                    + size + " bytes");
         }
     }
 

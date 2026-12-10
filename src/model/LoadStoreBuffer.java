@@ -2,13 +2,14 @@ package model;
 
 /** Load or store buffer. Owner: shared (Person 2 keeps it, Person 3 uses it).
  *  Person 3 changed the phases and added: seq, issueCycle, unblockedCycle, waitReason,
- *  copy(), clear(), isLoad(), lastByte(). Only the memory module changes these objects. */
+ *  copy(), clear(), isLoad(), lastByte(). Only the memory module changes these objects.
+ *  There is no base-register tag: a load/store issues only once its base is ready. */
 public class LoadStoreBuffer {
     /** Where the buffer is in its life. The address is already known at issue. */
     public enum Phase {
         FREE,        // not in use
-        WAITING,     // issued; waiting for the next cycle, a cache slot, (store) its value, or a branch
-        ACCESS,      // executing = using the cache (hit latency, + miss penalty on a miss)
+        WAITING,     // issued; waiting for the next cycle, a free memory port, (store) its value, or a branch
+        ACCESS,      // executing: load/store latency + hit latency (+ miss penalty on a miss)
         DONE         // access finished: a load waits for the CDB, a store waits to write memory
     }
 
@@ -17,8 +18,6 @@ public class LoadStoreBuffer {
     public boolean busy;
     public OpType op;
     public double baseValue;
-    public String baseTag;           // always null: a load/store issues only once its base is ready
-    public int baseCycle;            // unused for the same reason
     public int offset;
     public int address = -1;         // computed at issue; -1 = buffer free
     public double storeValue;
@@ -56,8 +55,6 @@ public class LoadStoreBuffer {
         busy = false;
         op = null;
         baseValue = 0;
-        baseTag = null;
-        baseCycle = 0;
         offset = 0;
         address = -1;
         storeValue = 0;
@@ -81,8 +78,6 @@ public class LoadStoreBuffer {
         b.busy = busy;
         b.op = op;
         b.baseValue = baseValue;
-        b.baseTag = baseTag;
-        b.baseCycle = baseCycle;
         b.offset = offset;
         b.address = address;
         b.storeValue = storeValue;

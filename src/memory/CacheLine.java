@@ -6,7 +6,7 @@ package memory;
  */
 public class CacheLine {
     public boolean valid;
-    public int blockNumber = -1;     // address / blockSize; also the tag
+    public int blockNumber = -1;     // the tag: the address bits above the offset
     public int lastUsed = -1;        // cycle, for LRU
     public byte[] data;              // copy of the block, for display
 

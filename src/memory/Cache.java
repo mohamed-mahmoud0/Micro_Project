@@ -6,8 +6,15 @@ import java.util.List;
 /**
  * Fully associative data cache: LRU, write-through, write-allocate. Owner: Person 3.
  *
- * Address split:  block number = address / blockSize,  offset = address % blockSize.
- * Example with 16-byte blocks: address 100 -> block 6 (bytes 96..111), offset 4.
+ * Address split, by bits: address = [ tag | offset ]. The lowest offsetBits bits are the
+ * offset (offsetBits = log2(blockSize), 4 for 16-byte blocks) and the rest is the tag, which
+ * is the block number. Fully associative, so there is no index field.
+ * Example with 16-byte blocks: 44 = 10|1100 -> tag 2, offset 12 (block 2 = bytes 32..47).
+ *
+ * Values may start at any address, so one access can cover two blocks, e.g. a double at
+ * 12 uses bytes 12..19 = blocks 0 and 1. Such an access is a hit only if every block it
+ * touches is in the cache; otherwise it is ONE miss that brings in all the missing blocks
+ * together (one miss penalty). It counts as one hit or one miss.
  *
  * The cache starts empty. Number of lines = cacheSize / blockSize.
  * - Hit or miss is decided, and the cache updated, when an access starts (see access()).
@@ -18,6 +25,7 @@ import java.util.List;
  */
 public class Cache {
     private final int blockSize;
+    private final int offsetBits;     // log2(blockSize)
     private final CacheLine[] lines;
     private final ByteMemory memory;
     private int hits;
@@ -31,14 +39,17 @@ public class Cache {
             throw new IllegalArgumentException("Cache size must be a multiple of block size");
         }
         this.blockSize = blockSize;
+        this.offsetBits = Integer.numberOfTrailingZeros(blockSize);
         this.memory = memory;
         this.lines = new CacheLine[cacheSize / blockSize];
         for (int i = 0; i < lines.length; i++) lines[i] = new CacheLine(blockSize);
     }
 
-    public int blockNumber(int address) { return address / blockSize; }
-    public int offset(int address) { return address % blockSize; }
-    public int blockSize() { return blockSize; }
+    /** The tag: every bit above the offset bits. */
+    public int blockNumber(int address) { return address >>> offsetBits; }
+    /** The lowest offsetBits bits. */
+    public int offset(int address) { return address & (blockSize - 1); }
+    public int offsetBits() { return offsetBits; }
     public int lineCount() { return lines.length; }
     public int hits() { return hits; }
     public int misses() { return misses; }
@@ -48,33 +59,43 @@ public class Cache {
         return find(blockNumber(address)) != null;
     }
 
+    /** First and last block touched by bytes [address, address+size). */
+    public int firstBlock(int address) { return blockNumber(address); }
+    public int lastBlock(int address, int size) { return blockNumber(address + size - 1); }
+
     /**
-     * Returns true on a hit; on a miss it brings the block in.
-     * Called when an access starts in `cycle`: counts the hit/miss and updates LRU.
-     * Used for both loads and stores (write-allocate).
+     * Returns true on a hit (every block of [address, address+size) is present); on a miss
+     * it brings in every missing block. Called when an access starts in `cycle`: counts one
+     * hit or one miss and updates LRU for every block touched. Used for loads and stores
+     * (write-allocate).
      */
-    public boolean access(int address, int cycle) {
-        int block = blockNumber(address);
-        CacheLine line = find(block);
-        if (line != null) {
-            hits++;
-            line.lastUsed = cycle;
-            return true;
+    public boolean access(int address, int size, int cycle) {
+        int first = firstBlock(address);
+        int last = lastBlock(address, size);
+        boolean hit = true;
+        for (int block = first; block <= last; block++) {
+            if (find(block) == null) hit = false;
         }
-        misses++;
-        line = victim();
-        line.valid = true;
-        line.blockNumber = block;
-        line.lastUsed = cycle;
-        line.data = memory.readBytes(block * blockSize, blockSize);
-        return false;
+        if (hit) hits++;
+        else misses++;
+        for (int block = first; block <= last; block++) {
+            CacheLine line = find(block);
+            if (line == null) {
+                line = victim();
+                line.valid = true;
+                line.blockNumber = block;
+                line.data = memory.readBytes(block << offsetBits, blockSize);
+            }
+            line.lastUsed = cycle;
+        }
+        return hit;
     }
 
-    /** After a store wrote memory (write-through), update the cached copy if the block is present. */
-    public void refresh(int address) {
-        CacheLine line = find(blockNumber(address));
-        if (line != null) {
-            line.data = memory.readBytes(line.blockNumber * blockSize, blockSize);
+    /** After a store wrote memory (write-through), update the cached copy of every block it touched. */
+    public void refresh(int address, int size) {
+        for (int block = firstBlock(address); block <= lastBlock(address, size); block++) {
+            CacheLine line = find(block);
+            if (line != null) line.data = memory.readBytes(block << offsetBits, blockSize);
         }
     }
 

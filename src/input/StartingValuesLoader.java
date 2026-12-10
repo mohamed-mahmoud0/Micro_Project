@@ -11,7 +11,7 @@ import model.Config;
  * One value per line:
  *   F4 = 2.5      a floating-point register
  *   R2 = 32       an integer register (whole numbers only, R0 can't be set)
- *   M[0] = 1.5    a double in memory at byte address 0 (address must be a multiple of 8)
+ *   M[0] = 1.5    a double in memory at byte address 0 (any address; it uses 8 bytes from there)
  * Empty lines and comments (';' anywhere, or a line starting with '#') are skipped.
  */
 public class StartingValuesLoader {
@@ -67,7 +67,7 @@ public class StartingValuesLoader {
         }
     }
 
-    /** "M[16]" -> 16. Checks the address is a multiple of 8 and inside memory. */
+    /** "M[16]" -> 16. Checks the 8 bytes from the address fit inside memory. */
     private int readAddress(String name, int lineNo, Config config) throws ParseException {
         if (!name.endsWith("]")) {
             throw new ParseException(lineNo, "expected a memory address like M[16], found '" + name + "'");
@@ -81,9 +81,6 @@ public class StartingValuesLoader {
         }
         if (address < 0) {
             throw new ParseException(lineNo, "address " + address + " cannot be negative");
-        }
-        if (address % 8 != 0) {
-            throw new ParseException(lineNo, "address " + address + " must be a multiple of 8 (a double is 8 bytes)");
         }
         if (address + 8 > config.memorySize) {
             throw new ParseException(lineNo, "address " + address + " is outside the memory (size " + config.memorySize + " bytes)");
