@@ -789,19 +789,20 @@ public class MainWindow extends JFrame {
 
         // bottom: registers, cache, memory, predictor
         JPanel lower = new JPanel(new GridBagLayout());
-        cache.setColumnWidths(35, 40, 45, 70, 65, 220);
+        cache.setColumnWidths(35, 40, 45, 70, 65, 330);
         JScrollPane cacheScroll = titled(cache, "Cache");
         cacheBorder = (TitledBorder) cacheScroll.getBorder();
+        memory.setColumnWidths(60, 50, 60, 180);
         JScrollPane memoryScroll = titled(memory, "Memory");
         memoryBorder = (TitledBorder) memoryScroll.getBorder();
-        predictor.setColumnWidths(40, 40, 120, 70);
+        predictor.setColumnWidths(40, 35, 95, 55);
         JScrollPane predictorScroll = titled(predictor, "Branch predictor");
         predictorBorder = (TitledBorder) predictorScroll.getBorder();
-        addWeighted(lower, titled(fpRegs, "FP registers"), 0, 0.16);
-        addWeighted(lower, titled(intRegs, "Integer registers"), 1, 0.16);
-        addWeighted(lower, cacheScroll, 2, 0.34);
-        addWeighted(lower, memoryScroll, 3, 0.16);
-        addWeighted(lower, predictorScroll, 4, 0.18);
+        addWeighted(lower, titled(fpRegs, "FP registers"), 0, 0.12);
+        addWeighted(lower, titled(intRegs, "Integer registers"), 1, 0.12);
+        addWeighted(lower, cacheScroll, 2, 0.32);
+        addWeighted(lower, memoryScroll, 3, 0.30);
+        addWeighted(lower, predictorScroll, 4, 0.14);
 
         JSplitPane main = new JSplitPane(JSplitPane.VERTICAL_SPLIT, upper, lower);
         main.setResizeWeight(0.62);
