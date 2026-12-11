@@ -1,9 +1,9 @@
 ; Test 7: Store-load, load-store, store-store, same address. Settings: defaults. Final: F4 = 7.5, F6 = 1.0, M[32] = 9.0
 ; iter | instruction | issue | exec start | exec end | write   ("-" = no write: branches; "flushed" = removed by a mispredict)
-1 | S.D F2, 0(R0)        | 1 | 2 | 14 | 15
-1 | L.D F4, 0(R0)        | 16 | 17 | 19 | 20
-1 | L.D F6, 16(R0)       | 17 | 18 | 30 | 31
-1 | S.D F2, 16(R0)       | 32 | 33 | 35 | 36
-1 | S.D F2, 32(R0)       | 33 | 34 | 46 | 47
-1 | S.D F8, 32(R0)       | 48 | 49 | 51 | 52
-; cache: 3 misses, 3 hits. Total 52 cycles.
+1 | S.D F2, 0(R0)        | 1 | 2 | 12 | 13
+1 | L.D F4, 0(R0)        | 14 | 15 | 15 | 16
+1 | L.D F6, 16(R0)       | 15 | 16 | 26 | 27
+1 | S.D F2, 16(R0)       | 28 | 29 | 29 | 30
+1 | S.D F2, 32(R0)       | 29 | 30 | 40 | 41
+1 | S.D F8, 32(R0)       | 42 | 43 | 43 | 44
+; cache: 3 misses, 3 hits. Total 44 cycles.

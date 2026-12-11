@@ -37,7 +37,7 @@ import model.TimingRow;
  *  4. Branches: no prediction (team notes, step 8). A branch is decided at the end of ID (PA2 Ex. 1
  *     C and D); the next instruction is fetched the cycle after, from the right place, so nothing is
  *     ever flushed.
- *  5. MEM: a load or store uses the cache there for latency + hit latency (+ miss penalty on a miss),
+ *  5. MEM: a load or store uses the cache there for hit latency (+ miss penalty on a miss),
  *     the same time as in Tomasulo mode; the cache is write-through and allocates on a write miss, as
  *     in Person 3's LoadStoreUnit. Other instructions only pass through MEM in one cycle. The integer
  *     pipeline's MEM holds one instruction at a time; FP instructions pass through without using it
@@ -233,8 +233,7 @@ public class PipelineSimulator {
         int memTime = 1;
         if (isMemoryOp(s)) {
             s.hit = planCache.contains(s.address);
-            memTime = Math.max(1, config.latency.getOrDefault(ins.op, 0) + config.hitLatency
-                    + (s.hit ? 0 : config.missPenalty));
+            memTime = Math.max(1, config.hitLatency + (s.hit ? 0 : config.missPenalty));
         }
 
         int e = earliest;

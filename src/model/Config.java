@@ -31,7 +31,7 @@ public class Config {
                 case MUL_D, MUL_S -> 10;
                 // ... your lines here ...
                 case DIV_D, DIV_S -> 40;
-                case LW, LD, L_S, L_D, SW, SD, S_S, S_D -> 2;
+                case LW, LD, L_S, L_D, SW, SD, S_S, S_D -> 0;   // not used: loads/stores take the cache time
                 case ADDI, SUBI, BNE, BEQ -> 1;
             };
             c.latency.put(op, lat);

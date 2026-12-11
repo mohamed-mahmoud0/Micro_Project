@@ -45,11 +45,11 @@ public class MemoryModuleTest {
         run("memory: default start values (bytes 0..79)", MemoryModuleTest::defaultMemory);
         run("memory: store 6.00 over 3.00 at 16..23 changes the bytes", MemoryModuleTest::storeChangesBytes);
         run("memory: list of stored values and where they are", MemoryModuleTest::valueLocations);
-        run("timing: lecture L.D pair (latency 0, hit 2, penalty 0)", MemoryModuleTest::lectureLoads);
-        run("timing: latency + hit (+ penalty) with default settings", MemoryModuleTest::latencyPlusCache);
+        run("timing: lecture L.D pair (hit 2, penalty 0)", MemoryModuleTest::lectureLoads);
+        run("timing: hit (+ penalty) with default settings", MemoryModuleTest::defaultTiming);
         run("timing: miss, then same block while it is fetched", MemoryModuleTest::missThenHit);
         run("ports: two misses at once, a third access waits", MemoryModuleTest::twoPorts);
-        run("settings: load/store latency 0 ok, hit latency 0 rejected", MemoryModuleTest::latencyLimits);
+        run("settings: hit latency 0 rejected", MemoryModuleTest::latencyLimits);
         run("quiz 3 V2: S.D clashing with L.D issues at 11", MemoryModuleTest::quiz3v2);
         run("clash: store -> load same address (RAW)", MemoryModuleTest::storeThenLoad);
         run("clash: load -> store same address (WAR)", MemoryModuleTest::loadThenStore);
@@ -121,7 +121,7 @@ public class MemoryModuleTest {
 
     /** Clarification 4 example: a store changes 16..23 from 3.00 to 6.00; all 8 bytes follow. */
     static void storeChangesBytes() {
-        Driver d = new Driver(cacheOnly());
+        Driver d = new Driver(Config.defaults());
         check("3.00 before", true, sameBytes(d.memory.readBytes(16, 8), 3.0));
         d.regs.get("F2").value = 6.0;
         d.add(store(OpType.S_D, "F2", 16, "R0"));
@@ -235,12 +235,12 @@ public class MemoryModuleTest {
     // ==== Timing through the LoadStoreUnit =============================================
 
     /**
-     * Lecture L11-12 Example 1 loads ("LD needs 2 cycles", no cache): latency 0, hit 2,
+     * Lecture L11-12 Example 1 loads ("LD needs 2 cycles", no cache): hit 2,
      * penalty 0. Both are cold misses but two memory operations run at once, so this matches
      * the lecture: L.D 2..3 / 4 and L.D 3..4 / 5.
      */
     static void lectureLoads() {
-        Config cfg = cacheOnly();
+        Config cfg = Config.defaults();
         cfg.hitLatency = 2;
         cfg.missPenalty = 0;
         Driver d = new Driver(cfg);
@@ -255,28 +255,28 @@ public class MemoryModuleTest {
     }
 
     /**
-     * Default settings (L.D latency 2, hit 1, penalty 10). L.D 0 misses: 2 + 1 + 10 = 13
-     * cycles. L.D 8 is in the same block and starts the next cycle: the block was put in the
-     * cache when L.D 0 started, so it hits: 2 + 1 = 3 cycles.
+     * Default settings (hit 1, penalty 10). L.D 0 misses: 1 + 10 = 11 cycles. L.D 8 is in
+     * the same block and starts the next cycle: the block was put in the cache when L.D 0
+     * started, so it hits: 1 cycle.
      */
-    static void latencyPlusCache() {
+    static void defaultTiming() {
         Driver d = new Driver(Config.defaults());
         TimingRow a = d.add(load(OpType.L_D, "F0", 0, "R0"));
         TimingRow b = d.add(load(OpType.L_D, "F2", 8, "R0"));
         d.run(40);
-        checkRow("L.D 0 (miss)", a, 1, 2, 14, 15);
-        checkRow("L.D 8 (hit)", b, 2, 3, 5, 6);
+        checkRow("L.D 0 (miss)", a, 1, 2, 12, 13);
+        checkRow("L.D 8 (hit)", b, 2, 3, 3, 4);
         check("F0 = default 4.00", 4.0, d.regs.get("F0").value);
         check("F2 = default 2.00", 2.0, d.regs.get("F2").value);
     }
 
     /**
-     * Cache time only (latency 0, hit 1, penalty 10). Clarification 2.2 lets us assume two
+     * Default settings (hit 1, penalty 10). Clarification 2.2 lets us assume two
      * accesses at once never share a block, so there is no special rule: the block is in the
      * cache from the moment L.D 0 starts, and L.D 8 hits right away and writes first.
      */
     static void missThenHit() {
-        Config cfg = cacheOnly();
+        Config cfg = Config.defaults();
         cfg.startMemory.put(0, 1.5);
         cfg.startMemory.put(8, 2.5);
         Driver d = new Driver(cfg);
@@ -295,7 +295,7 @@ public class MemoryModuleTest {
 
     /** L.D 0 and L.D 32 miss at the same time; L.D 8 waits for a free port. */
     static void twoPorts() {
-        Driver d = new Driver(cacheOnly());
+        Driver d = new Driver(Config.defaults());
         TimingRow a = d.add(load(OpType.L_D, "F0", 0, "R0"));
         TimingRow b = d.add(load(OpType.L_D, "F2", 32, "R0"));
         TimingRow c = d.add(load(OpType.L_D, "F4", 8, "R0"));
@@ -314,7 +314,7 @@ public class MemoryModuleTest {
      * Settings: hit 2, penalty 6.
      */
     static void quiz3v2() {
-        Config cfg = cacheOnly();
+        Config cfg = Config.defaults();
         cfg.hitLatency = 2;
         cfg.missPenalty = 6;
         Driver d = new Driver(cfg);
@@ -328,7 +328,7 @@ public class MemoryModuleTest {
     }
 
     static void storeThenLoad() {
-        Config cfg = cacheOnly();
+        Config cfg = Config.defaults();
         cfg.startMemory.put(0, 1.0);
         Driver d = new Driver(cfg);
         d.regs.get("F2").value = 7.5;
@@ -343,7 +343,7 @@ public class MemoryModuleTest {
     }
 
     static void loadThenStore() {
-        Config cfg = cacheOnly();
+        Config cfg = Config.defaults();
         cfg.startMemory.put(0, 1.0);
         Driver d = new Driver(cfg);
         d.regs.get("F2").value = 7.5;
@@ -358,7 +358,7 @@ public class MemoryModuleTest {
     }
 
     static void storeThenStore() {
-        Driver d = new Driver(cacheOnly());
+        Driver d = new Driver(Config.defaults());
         d.regs.get("F2").value = 1.0;
         d.regs.get("F4").value = 2.0;
         TimingRow s1 = d.add(store(OpType.S_D, "F2", 0, "R0"));
@@ -371,7 +371,7 @@ public class MemoryModuleTest {
 
     /** An independent load behind a clashing store cannot issue either. */
     static void clashStallsQueue() {
-        Driver d = new Driver(cacheOnly());
+        Driver d = new Driver(Config.defaults());
         d.add(load(OpType.L_D, "F4", 0, "R0"));
         TimingRow s = d.add(store(OpType.S_D, "F2", 0, "R0"));
         TimingRow other = d.add(load(OpType.L_D, "F6", 64, "R0"));
@@ -382,7 +382,7 @@ public class MemoryModuleTest {
 
     /** SW at 100 waits for its value (I1 on the CDB at 8); L.D at 96 overlaps, so it cannot issue. */
     static void overlapWaits() {
-        Config cfg = cacheOnly();
+        Config cfg = Config.defaults();
         cfg.missPenalty = 0;   // hit 1, penalty 0 keeps the numbers small
         Driver d = new Driver(cfg);
         d.regs.get("R5").qi = "I1";
@@ -399,7 +399,7 @@ public class MemoryModuleTest {
 
     /** Same as above but L.D at 88 (bytes 88..95) does not touch 100..103: no stall. */
     static void noOverlapNoWait() {
-        Config cfg = cacheOnly();
+        Config cfg = Config.defaults();
         cfg.missPenalty = 0;
         Driver d = new Driver(cfg);
         d.regs.get("R5").qi = "I1";
@@ -412,7 +412,7 @@ public class MemoryModuleTest {
     }
 
     static void baseNotReady() {
-        Config cfg = cacheOnly();
+        Config cfg = Config.defaults();
         cfg.missPenalty = 0;
         Driver d = new Driver(cfg);
         d.regs.get("R1").qi = "I1";
@@ -426,7 +426,7 @@ public class MemoryModuleTest {
     }
 
     static void noFreeBuffer() {
-        Config cfg = cacheOnly();
+        Config cfg = Config.defaults();
         cfg.stationSize.put(StationType.LOAD, 1);
         Driver d = new Driver(cfg);
         d.add(load(OpType.L_D, "F0", 0, "R0"));
@@ -436,7 +436,7 @@ public class MemoryModuleTest {
     }
 
     static void bufferReuse() {
-        Config cfg = cacheOnly();
+        Config cfg = Config.defaults();
         cfg.stationSize.put(StationType.LOAD, 1);
         cfg.missPenalty = 0;
         Driver d = new Driver(cfg);
@@ -449,7 +449,7 @@ public class MemoryModuleTest {
     }
 
     static void blockedThenUnblocked() {
-        Config cfg = cacheOnly();
+        Config cfg = Config.defaults();
         cfg.missPenalty = 0;
         Driver d = new Driver(cfg);
         d.blocked = true;
@@ -463,7 +463,7 @@ public class MemoryModuleTest {
     }
 
     static void flush() {
-        Config cfg = cacheOnly();
+        Config cfg = Config.defaults();
         cfg.stationSize.put(StationType.LOAD, 1);
         Driver d = new Driver(cfg);
         d.regs.get("F0").value = 5.0;
@@ -484,15 +484,15 @@ public class MemoryModuleTest {
 
     static void latencyLimits() {
         input.ConfigValidator v = new input.ConfigValidator();
-        check("load/store latency 0 accepted", true, v.check(cacheOnly()).isEmpty());
-        Config bad = cacheOnly();
+        check("defaults accepted", true, v.check(Config.defaults()).isEmpty());
+        Config bad = Config.defaults();
         bad.hitLatency = 0;
         check("hit latency 0 rejected", List.of("cache hit latency must be at least 1"), v.check(bad));
     }
 
     /** Cache time only (hit 1, penalty 10): L.D at 12 misses on blocks 0 and 1, one penalty. */
     static void crossBlockTiming() {
-        Config cfg = cacheOnly();
+        Config cfg = Config.defaults();
         cfg.startMemory.put(12, 6.5);
         Driver d = new Driver(cfg);
         TimingRow a = d.add(load(OpType.L_D, "F0", 12, "R0"));
@@ -505,13 +505,13 @@ public class MemoryModuleTest {
     }
 
     static void outsideAtIssue() {
-        Driver d = new Driver(cacheOnly());
+        Driver d = new Driver(Config.defaults());
         d.add(load(OpType.L_D, "F0", 65530, "R0"));   // bytes 65530..65537, past the end
         expectThrows("L.D at 65530", () -> d.run(10));
     }
 
     static void copiesIndependent() {
-        Driver d = new Driver(cacheOnly());
+        Driver d = new Driver(Config.defaults());
         d.add(load(OpType.L_D, "F0", 0, "R0"));
         d.stepTo(5);
         List<LoadStoreBuffer> snap = d.lsu.copyBuffers();   // L1 is first
@@ -614,13 +614,6 @@ public class MemoryModuleTest {
     }
 
     // ==== Helpers ======================================================================
-
-    /** Default settings with load/store latency 0, so execution is the cache time only. */
-    static Config cacheOnly() {
-        Config c = Config.defaults();
-        for (OpType op : OpType.values()) if (op.isLoad() || op.isStore()) c.latency.put(op, 0);
-        return c;
-    }
 
     static boolean sameBytes(byte[] got, double expected) {
         return java.util.Arrays.equals(got, bytesOf(expected));

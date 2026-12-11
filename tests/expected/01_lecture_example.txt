@@ -1,4 +1,4 @@
-; Test 1: L11-12 Example 1. Settings: L.D latency 0, hit 2, penalty 0 (matches the lecture table)
+; Test 1: L11-12 Example 1. Settings: hit 2, penalty 0 (matches the lecture table)
 ; iter | instruction | issue | exec start | exec end | write   ("-" = no write: branches; "flushed" = removed by a mispredict)
 1 | L.D F6, 32(R2)       | 1 | 2 | 3 | 4
 1 | L.D F2, 44(R3)       | 2 | 3 | 4 | 5

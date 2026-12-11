@@ -1,7 +1,7 @@
 ; Test 8: L.D at 96 with SW at 100. Settings: defaults. SW and L.D 88 miss at the same time (2 memory ports)
 ; iter | instruction | issue | exec start | exec end | write   ("-" = no write: branches; "flushed" = removed by a mispredict)
 1 | ADDI R5, R0, #42     | 1 | 2 | 2 | 3
-1 | SW R5, 100(R0)       | 2 | 4 | 16 | 17
-1 | L.D F2, 88(R0)       | 3 | 4 | 16 | 17
-1 | L.D F4, 96(R0)       | 18 | 19 | 21 | 22
-; cache: 2 misses, 1 hit. Total 22 cycles.
+1 | SW R5, 100(R0)       | 2 | 4 | 14 | 15
+1 | L.D F2, 88(R0)       | 3 | 4 | 14 | 15
+1 | L.D F4, 96(R0)       | 16 | 17 | 17 | 18
+; cache: 2 misses, 1 hit. Total 18 cycles.

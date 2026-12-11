@@ -1,8 +1,8 @@
 ; Test 10: Branch waiting on a load that misses. Settings: defaults. Final: F2 = 4.0, F8 = 6.0
 ; iter | instruction | issue | exec start | exec end | write   ("-" = no write: branches; "flushed" = removed by a mispredict)
-1 | LW R1, 0(R0)         | 1 | 2 | 14 | 15
-1 | BNE R1, R0, SKIP     | 2 | 16 | 16 | -
+1 | LW R1, 0(R0)         | 1 | 2 | 12 | 13
+1 | BNE R1, R0, SKIP     | 2 | 14 | 14 | -
 1 | MUL.D F8, F4, F6     | 3 | flushed
-1 | ADD.D F2, F8, F6     | 17 | 18 | 19 | 20
-2 | MUL.D F8, F4, F6     | 18 | 19 | 28 | 29
-; cache: 1 miss, 0 hits. Total 29 cycles.
+1 | ADD.D F2, F8, F6     | 15 | 16 | 17 | 18
+2 | MUL.D F8, F4, F6     | 16 | 17 | 26 | 27
+; cache: 1 miss, 0 hits. Total 27 cycles.

@@ -36,10 +36,8 @@ import model.TimingRow;
  *           their byte ranges overlap. "Unfinished" lasts up to and including the earlier
  *           access's write cycle, so the stalled instruction issues the cycle after
  *           (Quiz 3 V2: L.D writes at 10, the clashing S.D issues at 11).
- *   Execute Execution time = the op's load/store latency + hit latency, + miss penalty on a
- *           miss (project clarification 3.6: a miss includes both hit latency and penalty).
- *           For the lecture/quiz examples set the load/store latency to 0, so it is just the
- *           cache time. It starts no earlier than the cycle after issue, never while blocked
+ *   Execute Execution time = hit latency, + miss penalty on a miss (project clarification
+ *           3.6: a miss includes both hit latency and penalty). It starts no earlier than the cycle after issue, never while blocked
  *           by a branch, and only when one of the 2 memory ports is free. Hit or miss is
  *           decided, and the cache updated, when execution starts. (Hit latency is at
  *           least 1, so execution always takes at least 1 cycle.)
@@ -284,11 +282,11 @@ public class LoadStoreUnit {
         b.waitReason = null;
         b.row.execStart = cycle;
         b.hit = cache.access(b.address, b.op.accessBytes(), cycle);
-        int time = executionTime(b.op, b.hit);
+        int time = executionTime(b.hit);
         portBusyUntil[freePort(cycle)] = cycle + Math.max(time, 1) - 1;
         events.add(b.tag + ": cache " + (b.hit ? "hit" : "miss") + " on block "
                 + blocksText(b).substring("block ".length()) + " (address " + b.address + "), " + time
-                + " cycle(s) = latency " + latencyOf(b.op) + " + hit " + config.hitLatency
+                + " cycle(s) = hit " + config.hitLatency
                 + (b.hit ? "" : " + penalty " + config.missPenalty));
         if (time == 0) {
             finishAccess(b, cycle);
@@ -326,13 +324,9 @@ public class LoadStoreUnit {
         }
     }
 
-    /** Load/store latency + hit latency, + miss penalty on a miss. */
-    private int executionTime(OpType op, boolean hit) {
-        return latencyOf(op) + config.hitLatency + (hit ? 0 : config.missPenalty);
-    }
-
-    private int latencyOf(OpType op) {
-        return config.latency.getOrDefault(op, 0);
+    /** Hit latency, + miss penalty on a miss. */
+    private int executionTime(boolean hit) {
+        return config.hitLatency + (hit ? 0 : config.missPenalty);
     }
 
     /** "block 2", or "blocks 0 and 1" when the access crosses into the next block. */

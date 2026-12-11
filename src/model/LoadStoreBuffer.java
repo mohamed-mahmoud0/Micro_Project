@@ -9,7 +9,7 @@ public class LoadStoreBuffer {
     public enum Phase {
         FREE,        // not in use
         WAITING,     // issued; waiting for the next cycle, a free memory port, (store) its value, or a branch
-        ACCESS,      // executing: load/store latency + hit latency (+ miss penalty on a miss)
+        ACCESS,      // executing: hit latency (+ miss penalty on a miss)
         DONE         // access finished: a load waits for the CDB, a store waits to write memory
     }
 

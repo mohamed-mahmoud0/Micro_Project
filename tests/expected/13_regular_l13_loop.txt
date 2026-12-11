@@ -1,4 +1,4 @@
-; Test 13: program 06_l13_loop in regular pipeline mode. Settings: L.D/S.D latency 0, hit 1, penalty 7, block 64
+; Test 13: program 06_l13_loop in regular pipeline mode. Settings: hit 1, penalty 7, block 64
 ;sara
 ; Regular pipeline IF ID EX MEM WB with forwarding (Practice Assignment 2 format). Columns: issue = ID cycle, exec start/end = EX (or A1..An / M1..Mn / DIV1..DIVn), write = WB cycle.
 ; iter | instruction | issue | exec start | exec end | write

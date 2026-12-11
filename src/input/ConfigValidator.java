@@ -13,16 +13,15 @@ public class ConfigValidator {
     public List<String> check(Config config) {
         List<String> problems = new ArrayList<>();
 
-        // Every instruction needs a latency of at least 1 cycle, except loads and stores:
-        // they also take the cache time, so 0 is allowed (0 = cache time only, as in the lectures)
+        // Every instruction needs a latency of at least 1 cycle. Loads and stores are skipped:
+        // they take the cache time only (hit latency, + miss penalty on a miss)
         OpType[] allOps = OpType.values();               // all 20 instructions
         for (int i = 0; i < allOps.length; i++) {
             OpType op = allOps[i];
             Integer lat = config.latency.get(op);
-            boolean memoryOp = op.isLoad() || op.isStore();
-            int min = memoryOp ? 0 : 1;
-            if (lat == null || lat < min) {
-                problems.add("latency of " + op.name().replace('_', '.') + " must be at least " + min);
+            if (op.isLoad() || op.isStore()) continue;
+            if (lat == null || lat < 1) {
+                problems.add("latency of " + op.name().replace('_', '.') + " must be at least 1");
             }
         }
 
@@ -37,7 +36,6 @@ public class ConfigValidator {
         }
 
         // Cache timing: a hit takes at least 1 cycle; the miss penalty may be 0
-        // (for cache time only, set the load/store latency to 0 instead)
         if (config.hitLatency < 1) {
             problems.add("cache hit latency must be at least 1");
         }

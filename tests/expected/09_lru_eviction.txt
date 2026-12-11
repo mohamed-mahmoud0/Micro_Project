@@ -1,9 +1,9 @@
 ; Test 9: Small cache, many blocks. Settings: cache 32, block 16, LOAD=1
 ; iter | instruction | issue | exec start | exec end | write   ("-" = no write: branches; "flushed" = removed by a mispredict)
-1 | L.D F0, 0(R0)        | 1 | 2 | 14 | 15
-1 | L.D F2, 16(R0)       | 16 | 17 | 29 | 30
-1 | L.D F4, 0(R0)        | 31 | 32 | 34 | 35
-1 | L.D F6, 32(R0)       | 36 | 37 | 49 | 50
-1 | L.D F8, 16(R0)       | 51 | 52 | 64 | 65
-1 | L.D F10, 0(R0)       | 66 | 67 | 79 | 80
-; cache: 5 misses, 1 hit. Total 80 cycles.
+1 | L.D F0, 0(R0)        | 1 | 2 | 12 | 13
+1 | L.D F2, 16(R0)       | 14 | 15 | 25 | 26
+1 | L.D F4, 0(R0)        | 27 | 28 | 28 | 29
+1 | L.D F6, 32(R0)       | 30 | 31 | 41 | 42
+1 | L.D F8, 16(R0)       | 43 | 44 | 54 | 55
+1 | L.D F10, 0(R0)       | 56 | 57 | 67 | 68
+; cache: 5 misses, 1 hit. Total 68 cycles.

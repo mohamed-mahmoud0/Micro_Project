@@ -1,4 +1,4 @@
-; Test 6: L13 loop. Settings: L.D/S.D latency 0, hit 1, penalty 7, block 64. Final: M[32]=2, M[24]=4, M[16]=6, M[8]=8
+; Test 6: L13 loop. Settings: hit 1, penalty 7, block 64. Final: M[32]=2, M[24]=4, M[16]=6, M[8]=8
 ; iter | instruction | issue | exec start | exec end | write   ("-" = no write: branches; "flushed" = removed by a mispredict)
 1 | L.D F0, 0(R1)        | 1 | 2 | 9 | 10
 1 | MUL.D F4, F0, F2     | 2 | 11 | 20 | 22
