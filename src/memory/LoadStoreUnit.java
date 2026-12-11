@@ -284,8 +284,8 @@ public class LoadStoreUnit {
         b.hit = cache.access(b.address, b.op.accessBytes(), cycle);
         int time = executionTime(b.hit);
         portBusyUntil[freePort(cycle)] = cycle + Math.max(time, 1) - 1;
-        events.add(b.tag + ": cache " + (b.hit ? "hit" : "miss") + " on block "
-                + blocksText(b).substring("block ".length()) + " (address " + b.address + "), " + time
+        events.add(b.tag + ": cache " + (b.hit ? "hit" : "miss") + " on "
+                + blocksText(b) + " (address " + b.address + "), " + time
                 + " cycle(s) = hit " + config.hitLatency
                 + (b.hit ? "" : " + penalty " + config.missPenalty));
         if (time == 0) {
