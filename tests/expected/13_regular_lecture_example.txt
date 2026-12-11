@@ -1,10 +1,17 @@
-;
-; iter | instruction | issue | exec start | exec end | write   ("-" = no write)
-1 | L.D F6, 32(R2)    | 1 | 2  | 3  | 4
-1 | L.D F2, 44(R3)    | 2 | 4  | 5  | 6
-1 | MUL.D F0, F2, F4  | 3 | 7  | 16 | 17
-1 | SUB.D F8, F6, F2  | 4 | 7  | 8  | 9
-1 | DIV.D F10, F0, F6 | 5 | 18 | 57 | 58
-1 | ADD.D F6, F8, F2  | 6 | 18 | 19 | 20
-; vs Tomasulo: ADD.D can't start before DIV.D, so it starts at 18 instead of 10. Total still 58.
-; If same-cycle starts are NOT allowed: SUB.D 4|8|9|10, ADD.D 6|19|20|21.
+; Test 13: program 01_lecture_example in regular pipeline mode. Settings: L.D latency 0, hit 2, penalty 0
+; Regular pipeline IF ID EX MEM WB with forwarding (Practice Assignment 2 format). Columns: issue = ID cycle, exec start/end = EX (or A1..An / M1..Mn / DIV1..DIVn), write = WB cycle.
+; iter | instruction | issue | exec start | exec end | write
+1 | L.D F6, 32(R2)       | 2 | 3 | 3 | 6
+1 | L.D F2, 44(R3)       | 3 | 5 | 5 | 8
+1 | MUL.D F0, F2, F4     | 5 | 8 | 17 | 19
+1 | SUB.D F8, F6, F2     | 8 | 9 | 10 | 12
+1 | DIV.D F10, F0, F6    | 9 | 18 | 57 | 59
+1 | ADD.D F6, F8, F2     | 18 | 19 | 20 | 22
+; Stages per cycle (first cycle | stages, s = stall):
+;   L.D F6, 32(R2)       |   1 | IF ID EX MEM MEM WB
+;   L.D F2, 44(R3)       |   2 | IF ID s EX MEM MEM WB
+;   MUL.D F0, F2, F4     |   3 | IF s ID s s M1 ... M10 MEM WB
+;   SUB.D F8, F6, F2     |   5 | IF s s ID A1 A2 MEM WB
+;   DIV.D F10, F0, F6    |   8 | IF ID s x8 DIV1 ... DIV40 MEM WB
+;   ADD.D F6, F8, F2     |   9 | IF s x8 ID A1 A2 MEM WB
+; cache: 2 misses, 0 hits. Total 59 cycles.

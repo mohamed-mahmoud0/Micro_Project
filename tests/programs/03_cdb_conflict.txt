@@ -1,6 +1,6 @@
 ;Test 3 : checks CDB conflicts
 ;assume starting values F0 = 2.0, F4 = 3.0, F8 = 1.0
-
+;owner fathi
 ;@settings defaults
 ;Starting values: tests/values/03_cdb_conflict.txt
 ;Expected final values: F2 = 5.0, R1 = 5, F6 = 4.0, R3 = 6
@@ -14,3 +14,5 @@ ADDI R1, R0, #5;
 SUB.D F6, F2, F8;
 ADDI R3, R1, #1;
 ; second pair clashes sub waits for F2, second addi waits for r1 so they finish at the same time
+;when both finish together, the older instruction writes first, and the other writes one cycle later
+;one-cycle delay is the expected behavior this test check

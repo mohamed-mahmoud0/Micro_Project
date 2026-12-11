@@ -1,5 +1,5 @@
 ; Test 5: Spec loop, 4 iterations: one flush at the exit
-; Owner: Person 4   Priority: 1
+; Owner: karen
 ADDI R1, R0, #0
 ADDI R2, R0, #32
 LOOP:

@@ -19,3 +19,4 @@ L.D F12, 0(R0);
 L.D F14, 8(R0);
 
 ; checks what happens when only one load buffer is occuptied  second load waits for first
+;Checks that instructions wait when their required station or buffer is full, and later instructions can't skip ahead at issue

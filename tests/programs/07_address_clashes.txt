@@ -1,5 +1,5 @@
 ; Test 7: checks RAW WAR WAW hazards in mem
-
+;person 3
 ;@settings defaults
 ;Starting values: tests/values/07_address_clashes.txt
 ;Expected final values: F4 = 7.5, F6 = 1.0, M[0] = 7.5, M[16] = 7.5, M[32] = 9.0

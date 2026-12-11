@@ -1,6 +1,6 @@
 ;Test 14: checks that recovering from misprediction preserves earlier instruction's result
 ; cache miss = 13 cycles (load latency 2 + hit 1 + penalty 10)
-
+;karen 
 MUL.D F2, F4, F6
 ;mul takes 10 cycles 
 ;F2 waits so f2.qi=m1 in reg file

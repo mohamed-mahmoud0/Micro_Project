@@ -1,5 +1,5 @@
 ;Test 6 : checks first load misses next three hit 
-
+;owner  mahrous
 
 ;@settings L_D=0 S_D=0 hit=1 penalty=7 block=64
 ;Starting values: tests/values/06_l13_loop.txt
