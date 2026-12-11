@@ -1,7 +1,5 @@
 package memory;
 
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.TreeMap;
@@ -11,17 +9,13 @@ import model.OpType;
 
 public class ByteMemory {
 
-    public static final ByteOrder BYTE_ORDER = ByteOrder.LITTLE_ENDIAN;
-
     private final byte[] bytes;
-    private final ByteBuffer view;
     /** Where values were put (start address -> the store that wrote it), for the Memory panel. */
     private final TreeMap<Integer, OpType> values = new TreeMap<>();
 
     public ByteMemory(int size) {
         if (size <= 0) throw new IllegalArgumentException("Memory size must be positive");
         bytes = new byte[size];
-        view = ByteBuffer.wrap(bytes).order(BYTE_ORDER);
     }
 
     public int size() { return bytes.length; }
@@ -43,15 +37,38 @@ public class ByteMemory {
 
     // ---- typed reads / writes -------------------------------------------------------
 
-    public int readInt(int address)                 { checkAccess(address, 4); return view.getInt(address); }
-    public float readFloat(int address)             { checkAccess(address, 4); return view.getFloat(address); }
-    public long readLong(int address)               { checkAccess(address, 8); return view.getLong(address); }
-    public double readDouble(int address)           { checkAccess(address, 8); return view.getDouble(address); }
+    public int readInt(int address)       { return (int) readBits(address, 4); }
+    public float readFloat(int address)   { return Float.intBitsToFloat((int) readBits(address, 4)); }
+    public long readLong(int address)     { return readBits(address, 8); }
+    public double readDouble(int address) { return Double.longBitsToDouble(readBits(address, 8)); }
 
-    public void writeInt(int address, int value)       { checkAccess(address, 4); view.putInt(address, value); }
-    public void writeFloat(int address, float value)   { checkAccess(address, 4); view.putFloat(address, value); }
-    public void writeLong(int address, long value)     { checkAccess(address, 8); view.putLong(address, value); }
-    public void writeDouble(int address, double value) { checkAccess(address, 8); view.putDouble(address, value); }
+    public void writeInt(int address, int value)       { writeBits(address, value, 4); }
+    public void writeFloat(int address, float value)   { writeBits(address, Float.floatToIntBits(value), 4); }
+    public void writeLong(int address, long value)     { writeBits(address, value, 8); }
+    public void writeDouble(int address, double value) { writeBits(address, Double.doubleToLongBits(value), 8); }
+
+    /** Puts a value's bits into `size` bytes, lowest byte at the lowest address. */
+    private void writeBits(int address, long bits, int size) {
+        checkAccess(address, size);
+        for (int i = 0; i < size; i++) {
+            bytes[address + i] = (byte) (bits >>> (8 * i));
+        }
+    }
+
+    private long readBits(int address, int size) {
+        checkAccess(address, size);
+        return bitsAt(bytes, address, size);
+    }
+
+    /** Joins `size` bytes back into a value's bits (lowest byte at the lowest address). An int is sign-extended. */
+    public static long bitsAt(byte[] data, int address, int size) {
+        long bits = 0;
+        for (int i = size - 1; i >= 0; i--) {
+            bits = (bits << 8) | (data[address + i] & 0xFF);
+        }
+        if (size == 4) bits = (int) bits;
+        return bits;
+    }
 
     /**
      * Reads the value a load instruction gets. Registers hold doubles, so:

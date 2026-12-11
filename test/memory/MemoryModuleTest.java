@@ -215,7 +215,7 @@ public class MemoryModuleTest {
         check("misses", 2, c.misses());
         m.writeDouble(12, 1.0);
         c.refresh(12, 8);                              // write-through updates both lines
-        byte[] want = java.nio.ByteBuffer.allocate(8).order(ByteMemory.BYTE_ORDER).putDouble(1.0).array();
+        byte[] want = bytesOf(1.0);
         byte[] got = new byte[8];
         for (CacheLine l : c.copyLines()) {
             if (l.valid && l.blockNumber == 0) System.arraycopy(l.data, 12, got, 0, 4);
@@ -623,8 +623,15 @@ public class MemoryModuleTest {
     }
 
     static boolean sameBytes(byte[] got, double expected) {
-        byte[] want = java.nio.ByteBuffer.allocate(8).order(ByteMemory.BYTE_ORDER).putDouble(expected).array();
-        return java.util.Arrays.equals(got, want);
+        return java.util.Arrays.equals(got, bytesOf(expected));
+    }
+
+    /** The 8 bytes of a double: its IEEE-754 bits, lowest byte first. */
+    static byte[] bytesOf(double value) {
+        long bits = Double.doubleToLongBits(value);
+        byte[] out = new byte[8];
+        for (int i = 0; i < 8; i++) out[i] = (byte) (bits >>> (8 * i));
+        return out;
     }
 
     static Instruction load(OpType op, String dest, int offset, String base) {
@@ -638,7 +645,7 @@ public class MemoryModuleTest {
     }
 
     static boolean sameDouble(byte[] data, int at, double expected) {
-        return java.nio.ByteBuffer.wrap(data).order(ByteMemory.BYTE_ORDER).getDouble(at) == expected;
+        return Double.longBitsToDouble(ByteMemory.bitsAt(data, at, 8)) == expected;
     }
 
     static void checkRow(String what, TimingRow r, int issue, int start, int end, int write) {

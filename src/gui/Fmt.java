@@ -2,7 +2,6 @@ package gui;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.nio.ByteBuffer;
 import memory.ByteMemory;
 import model.OpType;
 
@@ -83,12 +82,11 @@ final class Fmt {
 
     /** The value at an address, read the way the store that wrote it stored it. */
     static String valueAt(byte[] bytes, int address, OpType store) {
-        ByteBuffer b = ByteBuffer.wrap(bytes).order(ByteMemory.BYTE_ORDER);
         return switch (store) {
-            case S_D -> num(b.getDouble(address), true);
-            case SD -> String.valueOf(b.getLong(address));
-            case SW -> String.valueOf(b.getInt(address));
-            case S_S -> num(b.getFloat(address), true);
+            case S_D -> num(Double.longBitsToDouble(ByteMemory.bitsAt(bytes, address, 8)), true);
+            case SD -> String.valueOf(ByteMemory.bitsAt(bytes, address, 8));
+            case SW -> String.valueOf(ByteMemory.bitsAt(bytes, address, 4));
+            case S_S -> num(Float.intBitsToFloat((int) ByteMemory.bitsAt(bytes, address, 4)), true);
             default -> "";
         };
     }
