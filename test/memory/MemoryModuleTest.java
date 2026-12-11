@@ -211,7 +211,9 @@ public class MemoryModuleTest {
         check("block 1 in", true, c.contains(16));
         check("both present = hit", true, c.access(12, 8, 2));
         check("hits", 1, c.hits());
+        check("contains: block 2 missing", false, c.contains(28, 8));
         check("only block 2 missing = miss", false, c.access(28, 8, 3));   // blocks 1 and 2
+        check("contains: both present", true, c.contains(28, 8));
         check("misses", 2, c.misses());
         m.writeDouble(12, 1.0);
         c.refresh(12, 8);                              // write-through updates both lines

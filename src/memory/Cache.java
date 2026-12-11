@@ -59,6 +59,14 @@ public class Cache {
         return find(blockNumber(address)) != null;
     }
 
+    /** True if every block touched by bytes [address, address+size) is in the cache. Does not count or touch LRU. */
+    public boolean contains(int address, int size) {
+        for (int block = firstBlock(address); block <= lastBlock(address, size); block++) {
+            if (find(block) == null) return false;
+        }
+        return true;
+    }
+
     /** First and last block touched by bytes [address, address+size). */
     public int firstBlock(int address) { return blockNumber(address); }
     public int lastBlock(int address, int size) { return blockNumber(address + size - 1); }

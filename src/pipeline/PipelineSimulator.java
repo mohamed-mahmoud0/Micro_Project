@@ -232,7 +232,7 @@ public class PipelineSimulator {
         int storeReady = ins.op.isStore() ? readyCycle(ins.src2) + 1 : 0;
         int memTime = 1;
         if (isMemoryOp(s)) {
-            s.hit = planCache.contains(s.address);
+            s.hit = planCache.contains(s.address, ins.op.accessBytes());
             memTime = Math.max(1, config.hitLatency + (s.hit ? 0 : config.missPenalty));
         }
 
