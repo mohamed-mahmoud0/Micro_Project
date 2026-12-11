@@ -14,43 +14,7 @@ import model.RegisterFile;
 import model.StationType;
 import model.TimingRow;
 
-/** Load and store buffers. Owner: Person 3.
- *  Signatures are a proposal: Persons 2 and 3 agree on them on Day 1.
- *
- * How the core calls it inside one cycle t (plan section 1.4):
- *   1. Write result:  writeFinishedStores(t); pick the CDB winner (may be one of
- *                     loadsReadyForCdb(t)); broadcast with onCdb(tag, value, t);
- *                     if a load won, set its row.write and call free(tag, t).
- *   2. Execute:       executeCycle(t); then, if a branch resolves in this cycle,
- *                     unblockAll() or flushBlocked() (see the note on those two methods).
- *   3. Issue:         if canIssue(...) returns null, issue(...); otherwise issue stalls
- *                     and nothing behind this instruction issues either (FIFO).
- *
- * Rules (lectures L11-12 slides 17-23, L13 slides 26-34, Quiz 3):
- *   Issue   A load/store issues only when (1) a buffer of its kind is free, (2) its base
- *           register is ready (load buffers have no Qj, as in the lecture), and (3) no earlier
- *           unfinished load/store clashes with it. The address (offset + base) is computed at
- *           issue and shown in the buffer straight away. A store's VALUE may still be pending
- *           (V/Q fields), as in the lecture.
- *   Clash   A load clashes with an earlier store, a store with an earlier load or store, when
- *           their byte ranges overlap. "Unfinished" lasts up to and including the earlier
- *           access's write cycle, so the stalled instruction issues the cycle after
- *           (Quiz 3 V2: L.D writes at 10, the clashing S.D issues at 11).
- *   Execute Execution time = hit latency, + miss penalty on a miss (project clarification
- *           3.6: a miss includes both hit latency and penalty). It starts no earlier than the cycle after issue, never while blocked
- *           by a branch, and only when one of the 2 memory ports is free. Hit or miss is
- *           decided, and the cache updated, when execution starts. (Hit latency is at
- *           least 1, so execution always takes at least 1 cycle.)
- *   Ports   Project clarification 2.2: two memory operations may execute at the same time,
- *           of any kind (two misses, two hits, or one of each); a third waits for a port.
- *           We may assume the two touch different cache blocks, so there is no rule for two
- *           accesses to the same block. When several buffers are ready, the oldest goes
- *           first. A store also needs its value first.
- *   Finish  A load writes on the CDB like any result. A store writes memory in the
- *           write-result step of the next cycle, records that as its write cycle, and frees
- *           its buffer (no CDB).
 
- */
 public class LoadStoreUnit {
 
     /** An access that just finished but still counts as "unfinished" in its write cycle. */

@@ -81,7 +81,7 @@ public class MainWindow extends JFrame {
             "Tag", "Busy", "Op", "Address", "V", "Q", "Phase", "Cache", "Time left", "Note");
     private final GridTable fpRegs = new GridTable("Reg", "Value", "Qi");
     private final GridTable intRegs = new GridTable("Reg", "Value", "Qi");
-    private final GridTable cache = new GridTable("Line", "Valid", "Block", "Bytes", "Last used", "Data (hex)");
+    private final GridTable cache = new GridTable("Line", "Valid", "Tag", "Bytes", "Last used", "Data (hex)");
     private final GridTable memory = new GridTable("Bytes", "Type", "Value", "Stored bytes (hex)");
     private final GridTable predictor = new GridTable("Entry", "Bits", "State", "Predicts");
 

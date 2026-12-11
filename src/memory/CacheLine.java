@@ -1,9 +1,6 @@
 package memory;
 
-/**
- * One cache line. Owner: Person 3.
- * Fully associative: the tag is the whole block number, and any line can hold any block.
- */
+
 public class CacheLine {
     public boolean valid;
     public int blockNumber = -1;     // the tag: the address bits above the offset

@@ -3,26 +3,7 @@ package memory;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Fully associative data cache: LRU, write-through, write-allocate. Owner: Person 3.
- *
- * Address split, by bits: address = [ tag | offset ]. The lowest offsetBits bits are the
- * offset (offsetBits = log2(blockSize), 4 for 16-byte blocks) and the rest is the tag, which
- * is the block number. Fully associative, so there is no index field.
- * Example with 16-byte blocks: 44 = 10|1100 -> tag 2, offset 12 (block 2 = bytes 32..47).
- *
- * Values may start at any address, so one access can cover two blocks, e.g. a double at
- * 12 uses bytes 12..19 = blocks 0 and 1. Such an access is a hit only if every block it
- * touches is in the cache; otherwise it is ONE miss that brings in all the missing blocks
- * together (one miss penalty). It counts as one hit or one miss.
- *
- * The cache starts empty. Number of lines = cacheSize / blockSize.
- * - Hit or miss is decided, and the cache updated, when an access starts (see access()).
- * - Miss: the block is copied in from memory into an empty line, or else into the
- *   least recently used line.
- * - Write-allocate: a store miss also brings the block in.
- * - Write-through: a store always writes memory; refresh() then updates the cached copy.
- */
+
 public class Cache {
     private final int blockSize;
     private final int offsetBits;     // log2(blockSize)
@@ -71,12 +52,7 @@ public class Cache {
     public int firstBlock(int address) { return blockNumber(address); }
     public int lastBlock(int address, int size) { return blockNumber(address + size - 1); }
 
-    /**
-     * Returns true on a hit (every block of [address, address+size) is present); on a miss
-     * it brings in every missing block. Called when an access starts in `cycle`: counts one
-     * hit or one miss and updates LRU for every block touched. Used for loads and stores
-     * (write-allocate).
-     */
+ 
     public boolean access(int address, int size, int cycle) {
         int first = firstBlock(address);
         int last = lastBlock(address, size);
